@@ -1,0 +1,10 @@
+/target/
+/.idea/
+/.vscode/
+*.apk
+*.aab
+*.keystore
+*.jks
+.env
+.env.*
+!.env.example

@@ -1,0 +1,34 @@
+//! Versioned client/server protocol types. Transport is not implemented in G0.
+
+use serde::{Deserialize, Serialize};
+
+pub const PROTOCOL_VERSION: u16 = 1;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClientHello {
+    pub protocol_version: u16,
+    pub client_build: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ServerMessage {
+    Accepted { protocol_version: u16 },
+    Rejected { reason: String },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ClientHello, PROTOCOL_VERSION};
+
+    #[test]
+    fn hello_round_trips_as_json() {
+        let message = ClientHello {
+            protocol_version: PROTOCOL_VERSION,
+            client_build: "dev".to_owned(),
+        };
+        let encoded = serde_json::to_string(&message).expect("serialize hello");
+        let decoded: ClientHello =
+            serde_json::from_str(&encoded).expect("deserialize hello");
+        assert_eq!(decoded, message);
+    }
+}
