@@ -2,7 +2,7 @@
 
 A mobile-first, online 2D action RPG built with Rust and Macroquad.
 
-> Project status: G0 — foundation in progress. This repository is a clean rebuild; the previous Godot implementation is not part of this codebase.
+> Project status: G2 — rendering and input foundation in progress. This repository is a clean rebuild; the previous Godot implementation is not part of this codebase.
 
 ## Current targets
 
@@ -20,7 +20,7 @@ A mobile-first, online 2D action RPG built with Rust and Macroquad.
 - `crates/ash-protocol`: versioned client/server wire types
 - `crates/ash-data`: shared game data and validation
 - `crates/ash-server`: dedicated server foundation
-- `src/`: Macroquad client
+- `src/`: Macroquad client and rendering transforms
 - `docs/`: specifications, architecture, gates, and development records
 - `.github/workflows/`: CI and Android APK build
 
@@ -61,4 +61,4 @@ The Android build is also available through GitHub Actions. Open **Actions → A
 
 ## Documentation
 
-Start with [the project roadmap](docs/ROADMAP.md), [architecture](docs/architecture/OVERVIEW.md), and [contributing guide](CONTRIBUTING.md).
+Start with [the project roadmap](docs/ROADMAP.md), [architecture](docs/architecture/OVERVIEW.md), [G2 rendering notes](docs/architecture/G2-RENDERING.md), and [contributing guide](CONTRIBUTING.md).

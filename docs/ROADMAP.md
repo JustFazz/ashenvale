@@ -15,20 +15,20 @@ A gate is complete only when its acceptance criteria are met, tests pass, and do
 | G8 | Release readiness | Device profiling, security review, compatibility testing, release pipeline and operational docs |
 
 ## Product constraints
+
 - Primary client: Android ARM64; secondary development target: desktop Linux.
 - 2D top-down action RPG with 64×64 pixel-art assets.
 - Online-only multiplayer; no local multiplayer or offline progression is planned.
 - Target 16 concurrent players per region.
 - Target 45–60 FPS on supported mid-range Android devices. This is an objective, not a measured guarantee.
 - Server-authoritative outcomes for combat, inventory, progression, and PvP.
-- English is the initial authoring language; localization support is required.
 
 ## G0 status
 - [x] Repository initialized.
 - [x] Rust workspace and initial client shell.
 - [x] Android ARM64 build workflow defined.
 - [x] Rust CI passed on commit 5de4680.
-- [ ] Android APK workflow passes.
+- [x] Android ARM64 APK workflow passed on commit b4779fa.
 - [ ] APK installed and smoke-tested on a physical Android ARM64 device.
 
 ## G1 status
@@ -37,6 +37,13 @@ A gate is complete only when its acceptance criteria are met, tests pass, and do
 - [x] Fixed-step accumulator with catch-up cap.
 - [x] Typed persistent identity primitives.
 - [x] Protocol compatibility check and tests.
-- [ ] G1 CI verified on GitHub Actions.
+- [x] Rust CI and Android build verified on commit b4779fa.
 
-G0 and G1 are not considered complete until their outstanding verification checks pass.
+## G2 status
+- [x] Macroquad top-down field scene and player placeholder.
+- [x] Camera follows player using pure world-to-screen transform.
+- [x] 64×64 tile grid and 16:9 logical viewport.
+- [x] Keyboard and touch D-pad input.
+- [x] Viewport and camera transform unit tests.
+- [ ] Rust CI and Android ARM64 APK verified for G2.
+- [ ] Physical-device visual smoke test.
