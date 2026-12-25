@@ -12,10 +12,6 @@ publish = false
 macroquad = "=0.4.16"
 ash-core = { path = "crates/ash-core" }
 
-[workspace.dependencies]
-serde = { version = "1", features = ["derive"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time", "sync"] }
-
 [package.metadata.android]
 package_name = "com.justfazz.ashenvale"
 label = "Ashenvale"

@@ -5,29 +5,29 @@
 ```text
 Android client (Macroquad)
   ├── rendering, UI, audio, touch input
-  ├── local presentation state
+  ├── presentation interpolation
   └── ash-protocol client
              │
-             │ versioned network messages (future gate)
+             │ versioned messages (G5)
              ▼
 Dedicated server (Tokio)
   ├── authentication/session boundary
-  ├── authoritative simulation
+  ├── authoritative ash-core simulation
   ├── region lifecycle (16-player target)
   └── persistence boundary
 
 Shared Rust crates
-  ├── ash-core      platform-independent gameplay primitives
-  ├── ash-protocol  wire types and protocol version
-  └── ash-data      validated content identifiers and schemas
+  ├── ash-core      integer simulation, entity lifecycle, fixed-step clock
+  ├── ash-protocol  serializable, versioned wire types
+  └── ash-data      typed persistent IDs and content schemas
 ```
 
 ## Crate ownership
-- Root package (ashenvale-client): Macroquad application, rendering, device input, audio, and presentation.
-- ash-core: gameplay rules and data structures independent of renderer and operating system.
-- ash-protocol: serializable, versioned client/server messages. Never trust client claims for authoritative state.
-- ash-data: content identifiers, schemas, and validation for shared game definitions.
-- ash-server: dedicated server process and authoritative simulation.
+- Root package (ashenvale-client): Macroquad rendering, UI, device input, audio, and presentation only.
+- ash-core: platform-independent simulation, runtime entity handles, and fixed-step primitives.
+- ash-protocol: serializable, versioned client/server messages and compatibility checks.
+- ash-data: persistent typed IDs, content definitions, and validation.
+- ash-server: dedicated server process; it will own authoritative simulation and persistence.
 
 ## Authority model
 The client is untrusted. It may predict movement and render immediate feedback, but the server validates and commits authoritative outcomes. Persistent inventory, progression, combat results, and PvP outcomes must never be accepted solely from client state.
@@ -39,8 +39,11 @@ The client is untrusted. It may predict movement and render immediate feedback, 
 - Profile on representative physical devices before making performance claims.
 - Keep assets compressed and load large content incrementally as world streaming is implemented.
 
+## Determinism boundary
+The core uses integer milliworld coordinates and explicit fixed ticks. This reduces cross-platform floating-point divergence, but full deterministic replay still requires specified input ordering, RNG, collision ordering, and content versions.
+
 ## Networking direction
-G0 defines protocol boundaries only. Transport, encryption, authentication, reconnect behavior, tick rate, replication strategy, and persistence are not implemented. These decisions belong in later gate design records and must be tested before production use.
+G1 defines protocol compatibility and message boundaries only. Transport, encryption, authentication, reconnect behavior, replication, and persistence are not implemented.
 
 ## Dependency policy
-Prefer small, maintained dependencies. Keep the Android client free of server-only runtime dependencies. ECS selection is deferred until G1, when entity lifecycle, system scheduling, and memory layout can be evaluated against actual gameplay requirements.
+Prefer small, maintained dependencies. The current entity store is an in-house generational slot map. Add an ECS dependency only if profiling demonstrates a measurable benefit.
