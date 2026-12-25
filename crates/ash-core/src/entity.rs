@@ -22,6 +22,10 @@ pub struct Entity {
     /// Per-tick displacement in milliworld units.
     pub velocity: SimVec2,
     pub health: u16,
+    /// Combat faction; entities sharing a faction are allies.
+    pub faction: u8,
+    /// Remaining simulation ticks before this entity can attack again.
+    pub attack_cooldown_ticks: u16,
 }
 
 impl Entity {
@@ -31,6 +35,8 @@ impl Entity {
             position,
             velocity,
             health,
+            faction: 0,
+            attack_cooldown_ticks: 0,
         }
     }
 }

@@ -30,6 +30,7 @@ impl World {
 
     pub fn tick(&mut self) {
         self.entities.for_each_mut(|entity| {
+            entity.attack_cooldown_ticks = entity.attack_cooldown_ticks.saturating_sub(1);
             entity.position.x = entity.position.x.saturating_add(entity.velocity.x);
             entity.position.y = entity.position.y.saturating_add(entity.velocity.y);
         });
