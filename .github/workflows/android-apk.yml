@@ -51,6 +51,7 @@ jobs:
               fi
               yes | "$SDKMANAGER" --licenses >/dev/null || true
               "$SDKMANAGER" "platforms;android-34"
+              rustup target add aarch64-linux-android
               cargo quad-apk build --release
             '
       - name: Verify APK output
