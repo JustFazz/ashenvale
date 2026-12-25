@@ -11,7 +11,7 @@ local integration fixture, not networked or server-authoritative gameplay.
 - Entities have a faction identifier and per-attacker melee cooldown.
 - Melee range uses squared integer distance in milliworld units.
 - Friendly fire is rejected and damage is clamped to remaining health.
-- Player attacks are triggered by Space or the on-screen ATK control.
+- Player attacks are triggered by Space or the on-screen ATK control. Edge-triggered attacks are buffered until a simulation tick consumes them, so low render rates do not drop taps.
 - The test enemy follows the player, stops inside melee range, and attacks on cooldown.
 - Enemy states are Idle, Chase, Attack, and Defeated.
 - Player and enemy health bars and short combat feedback are rendered by the client.

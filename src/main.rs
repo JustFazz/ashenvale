@@ -330,6 +330,8 @@ async fn main() {
     let mut enemy_state = EnemyState::Idle;
     let mut feedback = String::new();
     let mut feedback_until = 0_u64;
+    // Keep edge-triggered attacks until the next simulation tick can consume them.
+    let mut pending_attack = false;
 
     loop {
         let frame_seconds = get_frame_time().clamp(0.0, 0.25);
@@ -344,7 +346,7 @@ async fn main() {
             entity.velocity = SimVec2::new(vx, vy);
         }
 
-        let mut pending_attack = attack_pressed();
+        pending_attack |= attack_pressed();
         for _ in 0..batch.steps {
             let (next_state, enemy_result) = update_enemy(
                 &mut world,
