@@ -77,15 +77,39 @@ fn draw_world(camera_x: f32, camera_y: f32) {
                 2 => Color::from_rgba(36, 58, 53, 255),
                 _ => Color::from_rgba(46, 68, 58, 255),
             };
-            draw_rectangle(sx.floor(), sy.floor(), TILE_SIZE + 1.0, TILE_SIZE + 1.0, color);
+            draw_rectangle(
+                sx.floor(),
+                sy.floor(),
+                TILE_SIZE + 1.0,
+                TILE_SIZE + 1.0,
+                color,
+            );
 
             // Sparse stone and grass details keep the placeholder readable without assets.
             if variation == 1 {
-                draw_rectangle(sx + 18.0, sy + 21.0, 5.0, 3.0, Color::from_rgba(76, 91, 77, 255));
-                draw_rectangle(sx + 43.0, sy + 48.0, 3.0, 5.0, Color::from_rgba(82, 101, 75, 255));
+                draw_rectangle(
+                    sx + 18.0,
+                    sy + 21.0,
+                    5.0,
+                    3.0,
+                    Color::from_rgba(76, 91, 77, 255),
+                );
+                draw_rectangle(
+                    sx + 43.0,
+                    sy + 48.0,
+                    3.0,
+                    5.0,
+                    Color::from_rgba(82, 101, 75, 255),
+                );
             }
             if variation == 3 {
-                draw_rectangle(sx + 8.0, sy + 45.0, 8.0, 4.0, Color::from_rgba(83, 91, 68, 255));
+                draw_rectangle(
+                    sx + 8.0,
+                    sy + 45.0,
+                    8.0,
+                    4.0,
+                    Color::from_rgba(83, 91, 68, 255),
+                );
             }
         }
     }
@@ -94,7 +118,13 @@ fn draw_world(camera_x: f32, camera_y: f32) {
 fn draw_player() {
     // A small, high-contrast placeholder sprite on a 64px tile grid.
     draw_rectangle(152.0, 81.0, 16.0, 20.0, Color::from_rgba(20, 24, 31, 255));
-    draw_rectangle(154.0, 83.0, 12.0, 16.0, Color::from_rgba(185, 151, 112, 255));
+    draw_rectangle(
+        154.0,
+        83.0,
+        12.0,
+        16.0,
+        Color::from_rgba(185, 151, 112, 255),
+    );
     draw_rectangle(154.0, 80.0, 12.0, 6.0, Color::from_rgba(49, 43, 42, 255));
     draw_rectangle(156.0, 87.0, 2.0, 2.0, Color::from_rgba(24, 28, 35, 255));
     draw_rectangle(162.0, 87.0, 2.0, 2.0, Color::from_rgba(24, 28, 35, 255));
@@ -120,8 +150,20 @@ fn draw_touch_controls() {
 }
 
 fn draw_hud(tick: u64) {
-    draw_rectangle(0.0, 0.0, LOGICAL_WIDTH, 17.0, Color::from_rgba(10, 15, 22, 210));
-    draw_text("ASHENVALE", 7.0, 12.0, 10.0, Color::from_rgba(222, 212, 184, 255));
+    draw_rectangle(
+        0.0,
+        0.0,
+        LOGICAL_WIDTH,
+        17.0,
+        Color::from_rgba(10, 15, 22, 210),
+    );
+    draw_text(
+        "ASHENVALE",
+        7.0,
+        12.0,
+        10.0,
+        Color::from_rgba(222, 212, 184, 255),
+    );
     draw_text(
         &format!("FIELD TEST  |  TICK {tick}"),
         206.0,

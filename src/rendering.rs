@@ -42,12 +42,7 @@ impl Viewport {
 }
 
 /// Converts a world-space position into logical screen coordinates around a camera target.
-pub fn world_to_screen(
-    world_x: f32,
-    world_y: f32,
-    camera_x: f32,
-    camera_y: f32,
-) -> (f32, f32) {
+pub fn world_to_screen(world_x: f32, world_y: f32, camera_x: f32, camera_y: f32) -> (f32, f32) {
     (
         world_x - camera_x + LOGICAL_WIDTH * 0.5,
         world_y - camera_y + LOGICAL_HEIGHT * 0.5,
