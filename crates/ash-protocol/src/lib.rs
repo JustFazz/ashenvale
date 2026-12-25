@@ -27,8 +27,7 @@ mod tests {
             client_build: "dev".to_owned(),
         };
         let encoded = serde_json::to_string(&message).expect("serialize hello");
-        let decoded: ClientHello =
-            serde_json::from_str(&encoded).expect("deserialize hello");
+        let decoded: ClientHello = serde_json::from_str(&encoded).expect("deserialize hello");
         assert_eq!(decoded, message);
     }
 }
