@@ -39,20 +39,23 @@ A gate is complete only when its acceptance criteria are met, tests pass, and do
 - [x] Protocol compatibility check and tests.
 - [x] Rust CI and Android build verified on commit b4779fa.
 
-## G3 status
-- [x] Faction and per-entity melee cooldown primitives.
-- [x] Integer-distance melee validation and friendly-fire rejection.
-- [x] Damage clamping and defeated-state representation.
-- [x] Deterministic dominant-axis enemy chase steering.
-- [x] Automated combat and chase tests.
-- [ ] Client combat feedback and enemy state machine.
-- [ ] Rust CI and Android ARM64 build verified for G3.
-
 ## G2 status
 - [x] Macroquad top-down field scene and player placeholder.
 - [x] Camera follows player using pure world-to-screen transform.
 - [x] 64×64 tile grid and 16:9 logical viewport.
 - [x] Keyboard and touch D-pad input.
 - [x] Viewport and camera transform unit tests.
-- [ ] Rust CI and Android ARM64 APK verified for G2.
+- [x] Rust CI and Android ARM64 APK verified on commit 7d47000.
 - [ ] Physical-device visual smoke test.
+
+## G3 status
+- [x] Faction and per-entity melee cooldown primitives.
+- [x] Integer-distance melee validation and friendly-fire rejection.
+- [x] Damage clamping and defeated-state representation.
+- [x] Deterministic enemy chase and attack state machine.
+- [x] Player keyboard/touch attack input and combat feedback.
+- [x] Player/enemy health-bar presentation.
+- [x] Automated combat and enemy state-transition tests.
+- [ ] Collision, obstacle-aware movement, and enemy return behavior.
+- [ ] Rust CI and Android ARM64 APK verified for the integrated combat client.
+- [ ] Physical-device combat smoke test.

@@ -2,37 +2,40 @@
 
 ## Scope
 
-G3 establishes deterministic, server-usable combat primitives in `ash-core`.
-It does not yet add network replication, animation timing, hitboxes, loot, or
-client-authoritative combat.
+G3 connects deterministic combat primitives to the playable client. The simulation
+API remains usable by the authoritative server; the current client encounter is a
+local integration fixture, not networked or server-authoritative gameplay.
 
 ## Implemented rules
 
 - Entities have a faction identifier and per-attacker melee cooldown.
-- Melee range uses squared integer distance in milliworld units; no floating-point
-  math is used in hit validation.
-- Friendly fire is rejected when faction identifiers match.
-- Damage is clamped to remaining health. Zero health represents a defeated entity.
-- Cooldown begins only after a successful hit.
-- The initial enemy behavior chooses the dominant axis and moves toward a living target.
-  This is a deterministic four-direction steering primitive, not pathfinding.
+- Melee range uses squared integer distance in milliworld units.
+- Friendly fire is rejected and damage is clamped to remaining health.
+- Player attacks are triggered by Space or the on-screen ATK control.
+- The test enemy follows the player, stops inside melee range, and attacks on cooldown.
+- Enemy states are Idle, Chase, Attack, and Defeated.
+- Player and enemy health bars and short combat feedback are rendered by the client.
 
 ## API
 
 - `AttackSpec`: damage, range, and cooldown in simulation ticks.
 - `try_melee_attack`: validates entities, faction, cooldown, and range before mutation.
-- `chase_target`: sets an enemy's per-tick velocity toward a target.
+- `chase_target`: deterministic four-direction steering.
+- `update_enemy`: updates enemy state, movement, and attack resolution.
 
 ## Test coverage
 
 Automated tests cover successful hits, cooldown enforcement, range rejection,
-friendly-fire rejection, lethal damage clamping, and deterministic chase steering.
+friendly-fire rejection, lethal damage clamping, chase steering, and enemy state
+transitions. The client uses the same combat API as the core simulation.
 
-## Remaining G3 work
+## Remaining work
 
-- [ ] Client attack input, attack feedback, and health-bar presentation.
 - [ ] Collision/hitbox model and obstacle-aware movement.
-- [ ] Enemy state machine (idle, chase, attack, return, defeated).
+- [ ] Return/leash behavior and more complete enemy state transitions.
 - [ ] Combat balancing data and content validation.
-- [ ] CI and Android ARM64 build verification for this gate.
-- [ ] Physical-device combat smoke test.
+- [ ] Network replication through the authoritative server.
+- [ ] Physical-device combat smoke test and touch usability verification.
+
+The current client encounter uses placeholder geometry and fixed test values.
+It is intended to validate the combat loop, not final gameplay balance or art.
