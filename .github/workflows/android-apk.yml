@@ -42,7 +42,17 @@ jobs:
           docker run --rm \
             -v "${{ github.workspace }}:/root/src" \
             -w /root/src \
-            notfl3/cargo-apk cargo quad-apk build --release
+            notfl3/cargo-apk bash -lc '
+              set -e
+              SDKMANAGER="$(find /opt/android-sdk-linux -type f -name sdkmanager | head -n 1)"
+              if [ -z "$SDKMANAGER" ]; then
+                echo "Android sdkmanager not found in cargo-apk image" >&2
+                exit 1
+              fi
+              yes | "$SDKMANAGER" --licenses >/dev/null || true
+              "$SDKMANAGER" "platforms;android-34"
+              cargo quad-apk build --release
+            '
       - name: Verify APK output
         run: |
           find target/android-artifacts/release/apk -maxdepth 1 -type f -name '*.apk' -print -quit | grep -q .

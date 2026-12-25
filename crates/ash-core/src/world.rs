@@ -24,12 +24,7 @@ impl World {
         &mut self.entities
     }
 
-    pub fn spawn(
-        &mut self,
-        position: SimVec2,
-        velocity: SimVec2,
-        health: u16,
-    ) -> crate::EntityId {
+    pub fn spawn(&mut self, position: SimVec2, velocity: SimVec2, health: u16) -> crate::EntityId {
         self.entities.spawn(Entity::new(position, velocity, health))
     }
 
