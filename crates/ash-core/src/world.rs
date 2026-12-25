@@ -8,11 +8,28 @@ pub struct World {
 }
 
 impl World {
-    pub fn new() -> Self { Self::default() }
-    pub fn tick_number(&self) -> u64 { self.tick }
-    pub fn entities(&self) -> &EntityStore { &self.entities }
-    pub fn entities_mut(&mut self) -> &mut EntityStore { &mut self.entities }
-    pub fn spawn(&mut self, position: SimVec2, velocity: SimVec2, health: u16) -> crate::EntityId {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn tick_number(&self) -> u64 {
+        self.tick
+    }
+
+    pub fn entities(&self) -> &EntityStore {
+        &self.entities
+    }
+
+    pub fn entities_mut(&mut self) -> &mut EntityStore {
+        &mut self.entities
+    }
+
+    pub fn spawn(
+        &mut self,
+        position: SimVec2,
+        velocity: SimVec2,
+        health: u16,
+    ) -> crate::EntityId {
         self.entities.spawn(Entity::new(position, velocity, health))
     }
 

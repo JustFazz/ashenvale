@@ -19,13 +19,17 @@ impl FixedStepper {
     pub fn new(step: Duration, max_steps: u32) -> Self {
         assert!(!step.is_zero(), "fixed step must be non-zero");
         assert!(max_steps > 0, "max_steps must be non-zero");
-        Self { step_ns: step.as_nanos().min(u64::MAX as u128) as u64, accumulator_ns: 0, max_steps }
+        Self {
+            step_ns: step.as_nanos().min(u64::MAX as u128) as u64,
+            accumulator_ns: 0,
+            max_steps,
+        }
     }
 
     pub fn advance(&mut self, frame_time: Duration) -> StepBatch {
-        self.accumulator_ns = self.accumulator_ns.saturating_add(
-            frame_time.as_nanos().min(u64::MAX as u128) as u64
-        );
+        self.accumulator_ns = self
+            .accumulator_ns
+            .saturating_add(frame_time.as_nanos().min(u64::MAX as u128) as u64);
         let available = self.accumulator_ns / self.step_ns;
         let steps = available.min(self.max_steps as u64) as u32;
         self.accumulator_ns -= u64::from(steps) * self.step_ns;
@@ -36,10 +40,16 @@ impl FixedStepper {
             self.accumulator_ns %= self.step_ns;
         }
 
-        StepBatch { steps, dropped_ns, interpolation_numerator: self.accumulator_ns }
+        StepBatch {
+            steps,
+            dropped_ns,
+            interpolation_numerator: self.accumulator_ns,
+        }
     }
 
-    pub fn step_duration(&self) -> Duration { Duration::from_nanos(self.step_ns) }
+    pub fn step_duration(&self) -> Duration {
+        Duration::from_nanos(self.step_ns)
+    }
 }
 
 #[cfg(test)]

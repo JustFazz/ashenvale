@@ -9,7 +9,10 @@ pub struct SimVec2 {
 
 impl SimVec2 {
     pub const ZERO: Self = Self { x: 0, y: 0 };
-    pub const fn new(x: i32, y: i32) -> Self { Self { x, y } }
+
+    pub const fn new(x: i32, y: i32) -> Self {
+        Self { x, y }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,7 +26,12 @@ pub struct Entity {
 
 impl Entity {
     pub fn new(position: SimVec2, velocity: SimVec2, health: u16) -> Self {
-        Self { id: EntityId::INVALID, position, velocity, health }
+        Self {
+            id: EntityId::INVALID,
+            position,
+            velocity,
+            health,
+        }
     }
 }
 
@@ -60,17 +68,23 @@ impl EntityStore {
 
     pub fn get(&self, id: EntityId) -> Option<&Entity> {
         let slot = self.slots.get(id.index() as usize)?;
-        (slot.generation == id.generation()).then_some(slot.entity.as_ref()).flatten()
+        (slot.generation == id.generation())
+            .then_some(slot.entity.as_ref())
+            .flatten()
     }
 
     pub fn get_mut(&mut self, id: EntityId) -> Option<&mut Entity> {
         let slot = self.slots.get_mut(id.index() as usize)?;
-        (slot.generation == id.generation()).then_some(slot.entity.as_mut()).flatten()
+        (slot.generation == id.generation())
+            .then_some(slot.entity.as_mut())
+            .flatten()
     }
 
     pub fn despawn(&mut self, id: EntityId) -> Option<Entity> {
         let slot = self.slots.get_mut(id.index() as usize)?;
-        if slot.generation != id.generation() { return None; }
+        if slot.generation != id.generation() {
+            return None;
+        }
         let entity = slot.entity.take()?;
         slot.generation = slot.generation.wrapping_add(1);
         self.free.push(id.index());
@@ -78,13 +92,20 @@ impl EntityStore {
         Some(entity)
     }
 
-    pub fn len(&self) -> usize { self.len }
-    pub fn is_empty(&self) -> bool { self.len == 0 }
+    pub fn len(&self) -> usize {
+        self.len
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
 
     /// Visits live entities in stable slot order.
     pub fn for_each_mut(&mut self, mut f: impl FnMut(&mut Entity)) {
         for slot in &mut self.slots {
-            if let Some(entity) = slot.entity.as_mut() { f(entity); }
+            if let Some(entity) = slot.entity.as_mut() {
+                f(entity);
+            }
         }
     }
 }
