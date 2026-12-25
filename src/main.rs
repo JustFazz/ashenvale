@@ -346,23 +346,21 @@ async fn main() {
 
         let mut pending_attack = attack_pressed();
         for _ in 0..batch.steps {
-            enemy_state = update_enemy(
+            let (next_state, enemy_result) = update_enemy(
                 &mut world,
                 enemy,
                 player,
                 ENEMY_SPEED_PER_TICK,
                 ENEMY_ATTACK,
-            )
-            .0;
-            world.tick();
-
-            if enemy_state == EnemyState::Attack {
-                let result = try_melee_attack(&mut world, enemy, player, ENEMY_ATTACK);
+            );
+            enemy_state = next_state;
+            if let Some(result) = enemy_result {
                 if matches!(result, AttackResult::Hit { .. }) {
                     feedback = attack_feedback(result, "ENEMY");
                     feedback_until = world.tick_number().saturating_add(36);
                 }
             }
+            world.tick();
 
             if pending_attack {
                 let result = try_melee_attack(&mut world, player, enemy, PLAYER_ATTACK);
