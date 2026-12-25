@@ -9,7 +9,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
-macroquad = "0.4"
+macroquad = "=0.4.16"
 ash-core = { path = "crates/ash-core" }
 
 [workspace.dependencies]
