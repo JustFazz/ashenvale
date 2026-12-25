@@ -41,16 +41,14 @@ fn input_direction() -> (i32, i32) {
         let viewport = Viewport::fit(screen_width(), screen_height());
         let (mx, my) = mouse_position();
         if let Some((mx, my)) = viewport.to_logical(mx, my) {
-            if mx < 104.0 && my > 96.0 {
-                if mx > 52.0 && my < 132.0 {
-                    y -= 1;
-                } else if mx > 52.0 {
-                    y += 1;
-                } else if my < 132.0 {
-                    x -= 1;
-                } else {
-                    x += 1;
-                }
+            if mx >= 12.0 && mx <= 44.0 && (112.0..=144.0).contains(&my) {
+                x -= 1;
+            } else if mx >= 48.0 && mx <= 80.0 && (112.0..=144.0).contains(&my) {
+                x += 1;
+            } else if (30.0..=62.0).contains(&mx) && (94.0..=126.0).contains(&my) {
+                y -= 1;
+            } else if (30.0..=62.0).contains(&mx) && (130.0..=162.0).contains(&my) {
+                y += 1;
             }
         }
     }
@@ -174,27 +172,24 @@ async fn main() {
 
         clear_background(Color::from_rgba(7, 10, 15, 255));
         if viewport.scale > 0.0 {
-            let (vx, vy) = viewport.to_screen(0.0, 0.0);
-            let canvas_w = LOGICAL_WIDTH * viewport.scale;
-            let canvas_h = LOGICAL_HEIGHT * viewport.scale;
-
-            // Draw the world at logical resolution, then scale the complete scene uniformly.
+            // Restrict drawing to a centered 16:9 viewport; camera units remain logical pixels.
             let mut camera = Camera2D::default();
             camera.target = vec2(camera_x, camera_y);
             camera.zoom = vec2(2.0 / LOGICAL_WIDTH, -2.0 / LOGICAL_HEIGHT);
+            camera.viewport = Some((
+                viewport.x.round() as i32,
+                viewport.y.round() as i32,
+                (LOGICAL_WIDTH * viewport.scale).round() as i32,
+                (LOGICAL_HEIGHT * viewport.scale).round() as i32,
+            ));
             set_camera(&camera);
             draw_world(camera_x, camera_y);
             draw_player();
             draw_hud(world.tick_number());
             draw_touch_controls();
             set_default_camera();
-
-            // Macroquad's screen-space canvas is letterboxed to preserve the 16:9 game frame.
-            let _ = (vx, vy, canvas_w, canvas_h);
         }
 
-        // Keep the logical 16:9 frame centered. Camera2D uses the current screen viewport;
-        // this scissor-free fallback keeps the playable area proportional on all displays.
         next_frame().await;
     }
 }
