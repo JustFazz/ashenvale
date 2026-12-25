@@ -68,9 +68,8 @@ fn input_direction() -> (i32, i32) {
 fn attack_pressed() -> bool {
     is_key_pressed(KeyCode::Space)
         || (is_mouse_button_pressed(MouseButton::Left)
-            && logical_pointer().is_some_and(|(x, y)| {
-                (258.0..=310.0).contains(&x) && (132.0..=168.0).contains(&y)
-            }))
+            && logical_pointer()
+                .is_some_and(|(x, y)| (258.0..=310.0).contains(&x) && (132.0..=168.0).contains(&y)))
 }
 
 fn draw_world(camera_x: f32, camera_y: f32) {
@@ -94,14 +93,38 @@ fn draw_world(camera_x: f32, camera_y: f32) {
                 2 => Color::from_rgba(36, 58, 53, 255),
                 _ => Color::from_rgba(46, 68, 58, 255),
             };
-            draw_rectangle(sx.floor(), sy.floor(), TILE_SIZE + 1.0, TILE_SIZE + 1.0, color);
+            draw_rectangle(
+                sx.floor(),
+                sy.floor(),
+                TILE_SIZE + 1.0,
+                TILE_SIZE + 1.0,
+                color,
+            );
 
             if variation == 1 {
-                draw_rectangle(sx + 18.0, sy + 21.0, 5.0, 3.0, Color::from_rgba(76, 91, 77, 255));
-                draw_rectangle(sx + 43.0, sy + 48.0, 3.0, 5.0, Color::from_rgba(82, 101, 75, 255));
+                draw_rectangle(
+                    sx + 18.0,
+                    sy + 21.0,
+                    5.0,
+                    3.0,
+                    Color::from_rgba(76, 91, 77, 255),
+                );
+                draw_rectangle(
+                    sx + 43.0,
+                    sy + 48.0,
+                    3.0,
+                    5.0,
+                    Color::from_rgba(82, 101, 75, 255),
+                );
             }
             if variation == 3 {
-                draw_rectangle(sx + 8.0, sy + 45.0, 8.0, 4.0, Color::from_rgba(83, 91, 68, 255));
+                draw_rectangle(
+                    sx + 8.0,
+                    sy + 45.0,
+                    8.0,
+                    4.0,
+                    Color::from_rgba(83, 91, 68, 255),
+                );
             }
         }
     }
@@ -109,7 +132,13 @@ fn draw_world(camera_x: f32, camera_y: f32) {
 
 fn draw_player() {
     draw_rectangle(152.0, 81.0, 16.0, 20.0, Color::from_rgba(20, 24, 31, 255));
-    draw_rectangle(154.0, 83.0, 12.0, 16.0, Color::from_rgba(185, 151, 112, 255));
+    draw_rectangle(
+        154.0,
+        83.0,
+        12.0,
+        16.0,
+        Color::from_rgba(185, 151, 112, 255),
+    );
     draw_rectangle(154.0, 80.0, 12.0, 6.0, Color::from_rgba(49, 43, 42, 255));
     draw_rectangle(156.0, 87.0, 2.0, 2.0, Color::from_rgba(24, 28, 35, 255));
     draw_rectangle(162.0, 87.0, 2.0, 2.0, Color::from_rgba(24, 28, 35, 255));
@@ -123,14 +152,44 @@ fn draw_enemy(x: f32, y: f32, defeated: bool) {
     } else {
         Color::from_rgba(142, 57, 54, 255)
     };
-    draw_rectangle(x - 8.0, y - 8.0, 16.0, 17.0, Color::from_rgba(25, 19, 22, 255));
+    draw_rectangle(
+        x - 8.0,
+        y - 8.0,
+        16.0,
+        17.0,
+        Color::from_rgba(25, 19, 22, 255),
+    );
     draw_rectangle(x - 6.0, y - 7.0, 12.0, 13.0, body);
     if !defeated {
-        draw_rectangle(x - 4.0, y - 3.0, 2.0, 2.0, Color::from_rgba(245, 207, 155, 255));
-        draw_rectangle(x + 2.0, y - 3.0, 2.0, 2.0, Color::from_rgba(245, 207, 155, 255));
+        draw_rectangle(
+            x - 4.0,
+            y - 3.0,
+            2.0,
+            2.0,
+            Color::from_rgba(245, 207, 155, 255),
+        );
+        draw_rectangle(
+            x + 2.0,
+            y - 3.0,
+            2.0,
+            2.0,
+            Color::from_rgba(245, 207, 155, 255),
+        );
     }
-    draw_rectangle(x - 6.0, y + 6.0, 4.0, 4.0, Color::from_rgba(75, 48, 50, 255));
-    draw_rectangle(x + 2.0, y + 6.0, 4.0, 4.0, Color::from_rgba(75, 48, 50, 255));
+    draw_rectangle(
+        x - 6.0,
+        y + 6.0,
+        4.0,
+        4.0,
+        Color::from_rgba(75, 48, 50, 255),
+    );
+    draw_rectangle(
+        x + 2.0,
+        y + 6.0,
+        4.0,
+        4.0,
+        Color::from_rgba(75, 48, 50, 255),
+    );
 }
 
 fn draw_health_bar(x: f32, y: f32, width: f32, health: u16, maximum: u16) {
@@ -171,13 +230,44 @@ fn draw_touch_controls() {
     draw_text("v", 42.0, 153.0, 17.0, WHITE);
 
     draw_rectangle(258.0, 132.0, 52.0, 36.0, Color::from_rgba(75, 38, 35, 220));
-    draw_rectangle_lines(258.0, 132.0, 52.0, 36.0, 1.0, Color::from_rgba(225, 156, 117, 220));
-    draw_text("ATK", 270.0, 154.0, 11.0, Color::from_rgba(255, 225, 195, 255));
+    draw_rectangle_lines(
+        258.0,
+        132.0,
+        52.0,
+        36.0,
+        1.0,
+        Color::from_rgba(225, 156, 117, 220),
+    );
+    draw_text(
+        "ATK",
+        270.0,
+        154.0,
+        11.0,
+        Color::from_rgba(255, 225, 195, 255),
+    );
 }
 
-fn draw_hud(tick: u64, player_health: u16, enemy_health: u16, enemy_state: EnemyState, feedback: &str) {
-    draw_rectangle(0.0, 0.0, LOGICAL_WIDTH, 25.0, Color::from_rgba(10, 15, 22, 220));
-    draw_text("ASHENVALE", 7.0, 12.0, 10.0, Color::from_rgba(222, 212, 184, 255));
+fn draw_hud(
+    tick: u64,
+    player_health: u16,
+    enemy_health: u16,
+    enemy_state: EnemyState,
+    feedback: &str,
+) {
+    draw_rectangle(
+        0.0,
+        0.0,
+        LOGICAL_WIDTH,
+        25.0,
+        Color::from_rgba(10, 15, 22, 220),
+    );
+    draw_text(
+        "ASHENVALE",
+        7.0,
+        12.0,
+        10.0,
+        Color::from_rgba(222, 212, 184, 255),
+    );
     draw_text(
         format!("TICK {tick}  |  ENEMY {enemy_health}/45"),
         206.0,
@@ -200,7 +290,13 @@ fn draw_hud(tick: u64, player_health: u16, enemy_health: u16, enemy_state: Enemy
         Color::from_rgba(225, 173, 139, 255),
     );
     if !feedback.is_empty() {
-        draw_text(feedback, 120.0, 39.0, 8.0, Color::from_rgba(255, 224, 181, 255));
+        draw_text(
+            feedback,
+            120.0,
+            39.0,
+            8.0,
+            Color::from_rgba(255, 224, 181, 255),
+        );
     }
     draw_text(
         "WASD / ARROWS  |  SPACE OR ATK",
@@ -250,7 +346,14 @@ async fn main() {
 
         let mut pending_attack = attack_pressed();
         for _ in 0..batch.steps {
-            enemy_state = update_enemy(&mut world, enemy, player, ENEMY_SPEED_PER_TICK, ENEMY_ATTACK).0;
+            enemy_state = update_enemy(
+                &mut world,
+                enemy,
+                player,
+                ENEMY_SPEED_PER_TICK,
+                ENEMY_ATTACK,
+            )
+            .0;
             world.tick();
 
             if enemy_state == EnemyState::Attack {
@@ -273,7 +376,10 @@ async fn main() {
             feedback.clear();
         }
 
-        let player_entity = world.entities().get(player).expect("player remains in world");
+        let player_entity = world
+            .entities()
+            .get(player)
+            .expect("player remains in world");
         let player_health = player_entity.health;
         let position = player_entity.position;
         let enemy_entity = world.entities().get(enemy).expect("enemy remains in world");
@@ -306,9 +412,21 @@ async fn main() {
             set_camera(&camera);
             draw_world(camera_x, camera_y);
             draw_enemy(enemy_screen.0, enemy_screen.1, enemy_health == 0);
-            draw_health_bar(enemy_screen.0 - 10.0, enemy_screen.1 - 15.0, 20.0, enemy_health, 45);
+            draw_health_bar(
+                enemy_screen.0 - 10.0,
+                enemy_screen.1 - 15.0,
+                20.0,
+                enemy_health,
+                45,
+            );
             draw_player();
-            draw_hud(world.tick_number(), player_health, enemy_health, enemy_state, &feedback);
+            draw_hud(
+                world.tick_number(),
+                player_health,
+                enemy_health,
+                enemy_state,
+                &feedback,
+            );
             draw_touch_controls();
             set_default_camera();
         }

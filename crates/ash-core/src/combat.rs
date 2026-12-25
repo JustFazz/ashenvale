@@ -13,7 +13,11 @@ pub struct AttackSpec {
 
 impl AttackSpec {
     pub const fn new(damage: u16, range: i32, cooldown_ticks: u16) -> Self {
-        Self { damage, range, cooldown_ticks }
+        Self {
+            damage,
+            range,
+            cooldown_ticks,
+        }
     }
 }
 
@@ -80,7 +84,10 @@ pub fn try_melee_attack(
         attacker.attack_cooldown_ticks = spec.cooldown_ticks;
     }
 
-    AttackResult::Hit { damage, remaining_health }
+    AttackResult::Hit {
+        damage,
+        remaining_health,
+    }
 }
 
 /// Updates one enemy's deterministic state and performs its attack when in range.
@@ -183,9 +190,18 @@ mod tests {
     fn melee_attack_applies_damage_and_starts_cooldown() {
         let (mut world, player, enemy) = combat_world();
         let result = try_melee_attack(&mut world, player, enemy, AttackSpec::new(12, 2_000, 8));
-        assert_eq!(result, AttackResult::Hit { damage: 12, remaining_health: 23 });
+        assert_eq!(
+            result,
+            AttackResult::Hit {
+                damage: 12,
+                remaining_health: 23
+            }
+        );
         assert_eq!(world.entities().get(enemy).unwrap().health, 23);
-        assert_eq!(world.entities().get(player).unwrap().attack_cooldown_ticks, 8);
+        assert_eq!(
+            world.entities().get(player).unwrap().attack_cooldown_ticks,
+            8
+        );
         assert_eq!(
             try_melee_attack(&mut world, player, enemy, AttackSpec::new(12, 2_000, 8)),
             AttackResult::AttackerCoolingDown
@@ -212,7 +228,10 @@ mod tests {
         let (mut world, player, enemy) = combat_world();
         assert_eq!(
             try_melee_attack(&mut world, player, enemy, AttackSpec::new(99, 2_000, 1)),
-            AttackResult::Hit { damage: 35, remaining_health: 0 }
+            AttackResult::Hit {
+                damage: 35,
+                remaining_health: 0
+            }
         );
     }
 
@@ -220,7 +239,10 @@ mod tests {
     fn enemy_chases_on_dominant_axis_and_stops_at_target() {
         let (mut world, player, enemy) = combat_world();
         assert!(chase_target(&mut world, enemy, player, 500));
-        assert_eq!(world.entities().get(enemy).unwrap().velocity, SimVec2::new(-500, 0));
+        assert_eq!(
+            world.entities().get(enemy).unwrap().velocity,
+            SimVec2::new(-500, 0)
+        );
         world.entities_mut().get_mut(enemy).unwrap().position = SimVec2::ZERO;
         assert!(chase_target(&mut world, enemy, player, 500));
         assert_eq!(world.entities().get(enemy).unwrap().velocity, SimVec2::ZERO);
@@ -239,7 +261,13 @@ mod tests {
 
         let (state, result) = update_enemy(&mut world, enemy, player, 500, spec);
         assert_eq!(state, EnemyState::Attack);
-        assert_eq!(result, Some(AttackResult::Hit { damage: 7, remaining_health: 93 }));
+        assert_eq!(
+            result,
+            Some(AttackResult::Hit {
+                damage: 7,
+                remaining_health: 93
+            })
+        );
         assert_eq!(world.entities().get(enemy).unwrap().velocity, SimVec2::ZERO);
 
         world.entities_mut().get_mut(enemy).unwrap().health = 0;
