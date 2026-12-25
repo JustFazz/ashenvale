@@ -41,9 +41,9 @@ fn input_direction() -> (i32, i32) {
         let viewport = Viewport::fit(screen_width(), screen_height());
         let (mx, my) = mouse_position();
         if let Some((mx, my)) = viewport.to_logical(mx, my) {
-            if mx >= 12.0 && mx <= 44.0 && (112.0..=144.0).contains(&my) {
+            if (12.0..=44.0).contains(&mx) && (112.0..=144.0).contains(&my) {
                 x -= 1;
-            } else if mx >= 48.0 && mx <= 80.0 && (112.0..=144.0).contains(&my) {
+            } else if (48.0..=80.0).contains(&mx) && (112.0..=144.0).contains(&my) {
                 x += 1;
             } else if (30.0..=62.0).contains(&mx) && (94.0..=126.0).contains(&my) {
                 y -= 1;
@@ -165,7 +165,7 @@ fn draw_hud(tick: u64) {
         Color::from_rgba(222, 212, 184, 255),
     );
     draw_text(
-        &format!("FIELD TEST  |  TICK {tick}"),
+        format!("FIELD TEST  |  TICK {tick}"),
         206.0,
         11.0,
         7.0,
@@ -215,15 +215,18 @@ async fn main() {
         clear_background(Color::from_rgba(7, 10, 15, 255));
         if viewport.scale > 0.0 {
             // Restrict drawing to a centered 16:9 viewport; camera units remain logical pixels.
-            let mut camera = Camera2D::default();
-            camera.target = vec2(camera_x, camera_y);
-            camera.zoom = vec2(2.0 / LOGICAL_WIDTH, -2.0 / LOGICAL_HEIGHT);
-            camera.viewport = Some((
-                viewport.x.round() as i32,
-                viewport.y.round() as i32,
-                (LOGICAL_WIDTH * viewport.scale).round() as i32,
-                (LOGICAL_HEIGHT * viewport.scale).round() as i32,
-            ));
+            let (viewport_x, viewport_y) = viewport.to_screen(0.0, 0.0);
+            let camera = Camera2D {
+                target: vec2(camera_x, camera_y),
+                zoom: vec2(2.0 / LOGICAL_WIDTH, -2.0 / LOGICAL_HEIGHT),
+                viewport: Some((
+                    viewport_x.round() as i32,
+                    viewport_y.round() as i32,
+                    (LOGICAL_WIDTH * viewport.scale).round() as i32,
+                    (LOGICAL_HEIGHT * viewport.scale).round() as i32,
+                )),
+                ..Default::default()
+            };
             set_camera(&camera);
             draw_world(camera_x, camera_y);
             draw_player();
