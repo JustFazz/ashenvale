@@ -1,4 +1,8 @@
-//! Persistent content identity types. These are distinct from runtime EntityId handles.
+//! Persistent content identity types and validated world definitions.
+
+mod region;
+
+pub use region::{RegionDefinition, RegionError, SpawnDefinition, SpawnKind, TileId};
 
 macro_rules! stable_id {
     ($name:ident) => {

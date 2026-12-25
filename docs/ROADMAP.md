@@ -59,3 +59,10 @@ A gate is complete only when its acceptance criteria are met, tests pass, and do
 - [ ] Collision, obstacle-aware movement, and enemy return behavior.
 - [ ] Rust CI and Android ARM64 APK verified for the integrated combat client.
 - [ ] Physical-device combat smoke test.
+
+## G4 status
+- [x] Static region definition with stable content ID, dimensions, tile size, and row-major tile grid.
+- [x] Typed player/enemy/NPC spawn markers.
+- [x] Structural validation for dimensions, tile count, duplicate spawn IDs, and spawn bounds.
+- [ ] Asset serialization/loading and content versioning.
+- [ ] Collision metadata, NPC definitions, item definitions, and progression content.

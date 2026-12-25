@@ -2,7 +2,7 @@
 
 A mobile-first, online 2D action RPG built with Rust and Macroquad.
 
-> Project status: G2 — rendering and input foundation in progress. This repository is a clean rebuild; the previous Godot implementation is not part of this codebase.
+> Project status: G4 — world/content data foundations in progress. This repository is a clean rebuild; the previous Godot implementation is not part of this codebase.
 
 ## Current targets
 
