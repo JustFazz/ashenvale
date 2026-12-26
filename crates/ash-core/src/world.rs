@@ -180,9 +180,9 @@ mod tests {
         region.blocked[1] = true;
         let mut world = World::new();
         world.set_region(&region).unwrap();
-        let id = world.spawn(SimVec2::new(1_000, 1_000), SimVec2::new(2_000, 2_000), 1);
+        let id = world.spawn(SimVec2::new(9_000, 1_000), SimVec2::new(2_000, 2_000), 1);
         world.tick();
-        assert_eq!(world.entities().get(id).unwrap().position, SimVec2::new(1_000, 3_000));
+        assert_eq!(world.entities().get(id).unwrap().position, SimVec2::new(9_000, 3_000));
     }
 
     #[test]
