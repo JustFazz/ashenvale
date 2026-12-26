@@ -63,6 +63,7 @@ A gate is complete only when its acceptance criteria are met, tests pass, and do
 ## G4 status
 - [x] Static region definition with stable content ID, dimensions, tile size, and row-major tile grid.
 - [x] Typed player/enemy/NPC spawn markers.
-- [x] Structural validation for dimensions, tile count, duplicate spawn IDs, and spawn bounds.
+- [x] Structural validation for dimensions, tile/collision counts, duplicate spawn IDs, and spawn bounds.
+- [x] Static per-tile collision grid and bounds-safe lookup.
 - [ ] Asset serialization/loading and content versioning.
 - [ ] Collision metadata, NPC definitions, item definitions, and progression content.
