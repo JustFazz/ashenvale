@@ -110,12 +110,12 @@ impl CollisionGrid {
                 if parents[next] != usize::MAX {
                     continue;
                 }
-                let sample_x = (next_x * self.tile_size_milli
-                    + self.tile_size_milli / 2)
-                    .clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
-                let sample_y = (next_y * self.tile_size_milli
-                    + self.tile_size_milli / 2)
-                    .clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
+                let sample_x = (next_x * self.tile_size_milli + self.tile_size_milli / 2)
+                    .clamp(i64::from(i32::MIN), i64::from(i32::MAX))
+                    as i32;
+                let sample_y = (next_y * self.tile_size_milli + self.tile_size_milli / 2)
+                    .clamp(i64::from(i32::MIN), i64::from(i32::MAX))
+                    as i32;
                 if self.blocked_at(sample_x, sample_y) {
                     continue;
                 }
