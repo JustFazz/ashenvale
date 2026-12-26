@@ -67,6 +67,8 @@ A gate is complete only when its acceptance criteria are met, tests pass, and do
 - [x] Structural validation for dimensions, tile/collision counts, duplicate spawn IDs, and spawn bounds.
 - [x] Static per-tile collision grid and bounds-safe lookup.
 - [x] Validated region collision grid integrated into ash-core world movement.
-- [ ] Asset serialization/loading and content versioning.
+- [x] Strict JSON region asset envelope with format identifier and schema version 1.
+- [x] Decode-time structural validation and round-trip/version/format tests.
+- [x] Starter region JSON fixture.
 - [ ] Client/server region loading and spawn instantiation.
-- [ ] Collision footprints, region serialization/loading, NPC definitions, item definitions, and progression content.
+- [ ] Collision footprints, NPC definitions, item definitions, and progression content.

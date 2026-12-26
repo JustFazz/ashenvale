@@ -1,12 +1,15 @@
 //! Persistent content identity types and validated world definitions.
 
+mod asset;
 mod region;
 
+pub use asset::{RegionAsset, RegionAssetError, REGION_ASSET_FORMAT, REGION_ASSET_VERSION};
 pub use region::{RegionDefinition, RegionError, SpawnDefinition, SpawnKind, TileId};
 
 macro_rules! stable_id {
     ($name:ident) => {
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+        #[serde(transparent)]
         pub struct $name(pub u128);
     };
 }
@@ -16,7 +19,8 @@ stable_id!(CharacterId);
 stable_id!(ServerId);
 stable_id!(ItemInstanceId);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(transparent)]
 pub struct ContentId(pub u64);
 
 #[cfg(test)]

@@ -6,6 +6,25 @@ ash-data owns static region definitions independently of rendering and runtime e
 A RegionDefinition contains a stable content ID, dimensions, tile size, a row-major tile grid,
 a parallel collision grid, and typed spawn markers for players, enemies, and NPCs.
 
+## Versioned region asset format
+
+Region assets use UTF-8 JSON with a strict envelope:
+
+- `format` must equal `ashenvale.region`.
+- `version` is the schema version; the current supported version is 1.
+- `region` contains the RegionDefinition payload.
+- Tile IDs are serialized as unsigned integers; spawn kinds are `player`, `enemy`, or `npc`.
+- Unknown fields are rejected so typos and unreviewed schema extensions do not silently pass.
+
+Use `RegionAsset::from_json` to decode and validate, `RegionAsset::new` to wrap an in-memory
+region, and `to_json_pretty` to produce source-control-friendly JSON. Validation runs both
+when creating and decoding an asset. A format or schema version mismatch is rejected; do not
+reinterpret an older asset as a newer schema. Future incompatible changes require an explicit
+version increment and a deliberate migration tool or content conversion.
+
+A starter fixture is stored at `assets/regions/starter-field.json`. This phase defines and tests
+the format; runtime client/server loading and spawn instantiation are not yet wired.
+
 ## Validation contract
 
 - Region width and height must be non-zero.
@@ -22,13 +41,10 @@ high-velocity tunneling), and treats positions outside region bounds as solid. C
 point-based at the entity origin; entity radius/footprint remains future work. Enemy pursuit uses deterministic four-way breadth-first search around blocked tiles. Equal-length routes use a fixed neighbor order; unreachable targets cause the enemy to stop.
 A failed region validation leaves the currently installed collision grid unchanged.
 
-The model is intentionally independent of serialization format. Versioned asset loading,
-content catalogs, richer collision shapes, NPC behavior, item definitions, and progression
-are subsequent G4 work. Region definitions are not yet loaded from external files by client
-or server.
-
 ## Tests
 
-Automated tests cover row-major tile and collision lookup, structural validation, movement
-through open tiles, blocked-tile rejection including large displacement, axis-separated
-wall sliding, solid region bounds, preserving the previous grid on invalid replacement, and deterministic obstacle-aware pathfinding.
+Automated tests cover row-major tile and collision lookup, structural validation, JSON round-trip,
+unsupported format/version rejection, strict unknown-field rejection, validation after decoding,
+movement through open tiles, blocked-tile rejection including large displacement, axis-separated
+wall sliding, solid region bounds, preserving the previous grid on invalid replacement, and
+deterministic obstacle-aware pathfinding.
