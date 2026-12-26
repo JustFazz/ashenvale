@@ -57,6 +57,90 @@ impl CollisionGrid {
         }
     }
 
+    fn next_path_waypoint(&self, from: SimVec2, to: SimVec2) -> Option<SimVec2> {
+        use std::collections::VecDeque;
+
+        let tile_of = |position: SimVec2| {
+            (
+                i64::from(position.x).div_euclid(self.tile_size_milli),
+                i64::from(position.y).div_euclid(self.tile_size_milli),
+            )
+        };
+        let (start_x, start_y) = tile_of(from);
+        let (goal_x, goal_y) = tile_of(to);
+        let in_bounds = |x: i64, y: i64| {
+            x >= 0 && y >= 0 && x < i64::from(self.width) && y < i64::from(self.height)
+        };
+        if !in_bounds(start_x, start_y)
+            || !in_bounds(goal_x, goal_y)
+            || self.blocked_at(from.x, from.y)
+            || self.blocked_at(to.x, to.y)
+        {
+            return None;
+        }
+        if start_x == goal_x && start_y == goal_y {
+            return Some(to);
+        }
+
+        let width = usize::from(self.width);
+        let count = width * usize::from(self.height);
+        let index = |x: i64, y: i64| y as usize * width + x as usize;
+        let start = index(start_x, start_y);
+        let goal = index(goal_x, goal_y);
+        let mut parents = vec![usize::MAX; count];
+        let mut queue = VecDeque::new();
+        parents[start] = start;
+        queue.push_back(start);
+
+        // Stable neighbor order makes equal-length route selection deterministic.
+        const DIRECTIONS: [(i64, i64); 4] = [(-1, 0), (1, 0), (0, -1), (0, 1)];
+        while let Some(current) = queue.pop_front() {
+            if current == goal {
+                break;
+            }
+            let x = (current % width) as i64;
+            let y = (current / width) as i64;
+            for (dx, dy) in DIRECTIONS {
+                let next_x = x + dx;
+                let next_y = y + dy;
+                if !in_bounds(next_x, next_y) {
+                    continue;
+                }
+                let next = index(next_x, next_y);
+                if parents[next] != usize::MAX {
+                    continue;
+                }
+                let sample_x = (next_x * self.tile_size_milli
+                    + self.tile_size_milli / 2)
+                    .clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
+                let sample_y = (next_y * self.tile_size_milli
+                    + self.tile_size_milli / 2)
+                    .clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
+                if self.blocked_at(sample_x, sample_y) {
+                    continue;
+                }
+                parents[next] = current;
+                queue.push_back(next);
+            }
+        }
+
+        if parents[goal] == usize::MAX {
+            return None;
+        }
+        let mut first = goal;
+        while parents[first] != start {
+            first = parents[first];
+        }
+        let x = (first % width) as i64;
+        let y = (first / width) as i64;
+        Some(SimVec2::new(
+            (x * self.tile_size_milli + self.tile_size_milli / 2)
+                .clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32,
+            (y * self.tile_size_milli + self.tile_size_milli / 2)
+                .clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32,
+        ))
+    }
+
     fn blocks_y(&self, position: SimVec2, destination_y: i32) -> bool {
         let start = i64::from(position.y).div_euclid(self.tile_size_milli);
         let end = i64::from(destination_y).div_euclid(self.tile_size_milli);
@@ -99,6 +183,15 @@ impl World {
         region.validate()?;
         self.collision = Some(CollisionGrid::from_region(region));
         Ok(())
+    }
+
+    /// Returns the next tile-center waypoint on a deterministic four-way path.
+    /// Without an installed region, returns the target position for direct pursuit.
+    pub fn next_path_waypoint(&self, from: SimVec2, to: SimVec2) -> Option<SimVec2> {
+        let Some(grid) = self.collision.as_ref() else {
+            return Some(to);
+        };
+        grid.next_path_waypoint(from, to)
     }
 
     pub fn tick_number(&self) -> u64 {

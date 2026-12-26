@@ -19,7 +19,7 @@ The collision grid uses one boolean per tile: true blocks movement, false permit
 ash-core can install a validated RegionDefinition through World::set_region. The authoritative
 simulation resolves X and Y movement separately, checks every crossed tile (preventing
 high-velocity tunneling), and treats positions outside region bounds as solid. Collision is
-point-based at the entity origin; entity radius/footprint and pathfinding are future work.
+point-based at the entity origin; entity radius/footprint remains future work. Enemy pursuit uses deterministic four-way breadth-first search around blocked tiles. Equal-length routes use a fixed neighbor order; unreachable targets cause the enemy to stop.
 A failed region validation leaves the currently installed collision grid unchanged.
 
 The model is intentionally independent of serialization format. Versioned asset loading,
@@ -31,4 +31,4 @@ or server.
 
 Automated tests cover row-major tile and collision lookup, structural validation, movement
 through open tiles, blocked-tile rejection including large displacement, axis-separated
-wall sliding, solid region bounds, and preserving the previous grid on invalid replacement.
+wall sliding, solid region bounds, preserving the previous grid on invalid replacement, and deterministic obstacle-aware pathfinding.

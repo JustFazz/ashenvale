@@ -152,14 +152,19 @@ pub fn chase_target(
         return false;
     }
 
-    let dx = i64::from(target.position.x) - i64::from(enemy.position.x);
-    let dy = i64::from(target.position.y) - i64::from(enemy.position.y);
-    let velocity = if dx == 0 && dy == 0 {
-        SimVec2::ZERO
-    } else if dx.abs() >= dy.abs() {
-        SimVec2::new(if dx > 0 { speed.max(0) } else { -speed.max(0) }, 0)
+    let waypoint = world.next_path_waypoint(enemy.position, target.position);
+    let velocity = if let Some(waypoint) = waypoint {
+        let dx = i64::from(waypoint.x) - i64::from(enemy.position.x);
+        let dy = i64::from(waypoint.y) - i64::from(enemy.position.y);
+        if dx == 0 && dy == 0 {
+            SimVec2::ZERO
+        } else if dx.abs() >= dy.abs() {
+            SimVec2::new(if dx > 0 { speed.max(0) } else { -speed.max(0) }, 0)
+        } else {
+            SimVec2::new(0, if dy > 0 { speed.max(0) } else { -speed.max(0) })
+        }
     } else {
-        SimVec2::new(0, if dy > 0 { speed.max(0) } else { -speed.max(0) })
+        SimVec2::ZERO
     };
 
     if let Some(enemy) = world.entities_mut().get_mut(enemy_id) {

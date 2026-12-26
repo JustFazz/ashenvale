@@ -57,7 +57,8 @@ A gate is complete only when its acceptance criteria are met, tests pass, and do
 - [x] Player/enemy health-bar presentation.
 - [x] Automated combat and enemy state-transition tests.
 - [x] World movement now resolves against the active region collision grid.
-- [ ] Obstacle-aware enemy pathfinding and return behavior.
+- [x] Deterministic four-way BFS enemy pursuit around static obstacles.
+- [ ] Enemy leash/return behavior and pathfinding performance profiling.
 - [ ] Physical-device combat and collision smoke test.
 
 ## G4 status
@@ -68,4 +69,4 @@ A gate is complete only when its acceptance criteria are met, tests pass, and do
 - [x] Validated region collision grid integrated into ash-core world movement.
 - [ ] Asset serialization/loading and content versioning.
 - [ ] Client/server region loading and spawn instantiation.
-- [ ] Collision footprints, pathfinding, NPC definitions, item definitions, and progression content.
+- [ ] Collision footprints, region serialization/loading, NPC definitions, item definitions, and progression content.
