@@ -23,7 +23,11 @@ impl CollisionGrid {
     fn blocked_at(&self, x: i32, y: i32) -> bool {
         let tile_x = i64::from(x).div_euclid(self.tile_size_milli);
         let tile_y = i64::from(y).div_euclid(self.tile_size_milli);
-        if tile_x < 0 || tile_y < 0 || tile_x >= i64::from(self.width) || tile_y >= i64::from(self.height) {
+        if tile_x < 0
+            || tile_y < 0
+            || tile_x >= i64::from(self.width)
+            || tile_y >= i64::from(self.height)
+        {
             return true;
         }
         let index = tile_x as usize + tile_y as usize * usize::from(self.width);
@@ -37,12 +41,18 @@ impl CollisionGrid {
         if end >= start {
             (start..=end).any(|tile_x| {
                 let sample_x = tile_x * self.tile_size_milli;
-                self.blocked_at(sample_x.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32, y)
+                self.blocked_at(
+                    sample_x.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32,
+                    y,
+                )
             })
         } else {
             (end..=start).any(|tile_x| {
                 let sample_x = tile_x * self.tile_size_milli;
-                self.blocked_at(sample_x.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32, y)
+                self.blocked_at(
+                    sample_x.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32,
+                    y,
+                )
             })
         }
     }
@@ -54,12 +64,18 @@ impl CollisionGrid {
         if end >= start {
             (start..=end).any(|tile_y| {
                 let sample_y = tile_y * self.tile_size_milli;
-                self.blocked_at(x, sample_y.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32)
+                self.blocked_at(
+                    x,
+                    sample_y.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32,
+                )
             })
         } else {
             (end..=start).any(|tile_y| {
                 let sample_y = tile_y * self.tile_size_milli;
-                self.blocked_at(x, sample_y.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32)
+                self.blocked_at(
+                    x,
+                    sample_y.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32,
+                )
             })
         }
     }
@@ -106,11 +122,17 @@ impl World {
         self.entities.for_each_mut(|entity| {
             entity.attack_cooldown_ticks = entity.attack_cooldown_ticks.saturating_sub(1);
             let next_x = entity.position.x.saturating_add(entity.velocity.x);
-            if collision.as_ref().is_none_or(|grid| !grid.blocks_x(entity.position, next_x)) {
+            if collision
+                .as_ref()
+                .is_none_or(|grid| !grid.blocks_x(entity.position, next_x))
+            {
                 entity.position.x = next_x;
             }
             let next_y = entity.position.y.saturating_add(entity.velocity.y);
-            if collision.as_ref().is_none_or(|grid| !grid.blocks_y(entity.position, next_y)) {
+            if collision
+                .as_ref()
+                .is_none_or(|grid| !grid.blocks_y(entity.position, next_y))
+            {
                 entity.position.y = next_y;
             }
         });
@@ -160,7 +182,10 @@ mod tests {
         world.set_region(&open_region()).unwrap();
         let id = world.spawn(SimVec2::new(1_000, 1_000), SimVec2::new(2_000, 0), 1);
         world.tick();
-        assert_eq!(world.entities().get(id).unwrap().position, SimVec2::new(3_000, 1_000));
+        assert_eq!(
+            world.entities().get(id).unwrap().position,
+            SimVec2::new(3_000, 1_000)
+        );
     }
 
     #[test]
@@ -171,7 +196,10 @@ mod tests {
         world.set_region(&region).unwrap();
         let id = world.spawn(SimVec2::new(1_000, 1_000), SimVec2::new(25_000, 0), 1);
         world.tick();
-        assert_eq!(world.entities().get(id).unwrap().position, SimVec2::new(1_000, 1_000));
+        assert_eq!(
+            world.entities().get(id).unwrap().position,
+            SimVec2::new(1_000, 1_000)
+        );
     }
 
     #[test]
@@ -182,7 +210,10 @@ mod tests {
         world.set_region(&region).unwrap();
         let id = world.spawn(SimVec2::new(9_000, 1_000), SimVec2::new(2_000, 2_000), 1);
         world.tick();
-        assert_eq!(world.entities().get(id).unwrap().position, SimVec2::new(9_000, 3_000));
+        assert_eq!(
+            world.entities().get(id).unwrap().position,
+            SimVec2::new(9_000, 3_000)
+        );
     }
 
     #[test]
@@ -191,7 +222,10 @@ mod tests {
         world.set_region(&open_region()).unwrap();
         let id = world.spawn(SimVec2::new(1_000, 1_000), SimVec2::new(-2_000, 0), 1);
         world.tick();
-        assert_eq!(world.entities().get(id).unwrap().position, SimVec2::new(1_000, 1_000));
+        assert_eq!(
+            world.entities().get(id).unwrap().position,
+            SimVec2::new(1_000, 1_000)
+        );
     }
 
     #[test]
@@ -203,6 +237,9 @@ mod tests {
         assert!(world.set_region(&invalid).is_err());
         let id = world.spawn(SimVec2::new(1_000, 1_000), SimVec2::new(-2_000, 0), 1);
         world.tick();
-        assert_eq!(world.entities().get(id).unwrap().position, SimVec2::new(1_000, 1_000));
+        assert_eq!(
+            world.entities().get(id).unwrap().position,
+            SimVec2::new(1_000, 1_000)
+        );
     }
 }

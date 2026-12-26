@@ -57,10 +57,16 @@ impl RegionDefinition {
 
         let expected = usize::from(self.width) * usize::from(self.height);
         if self.tiles.len() != expected {
-            return Err(RegionError::TileCountMismatch { expected, actual: self.tiles.len() });
+            return Err(RegionError::TileCountMismatch {
+                expected,
+                actual: self.tiles.len(),
+            });
         }
         if self.blocked.len() != expected {
-            return Err(RegionError::CollisionCountMismatch { expected, actual: self.blocked.len() });
+            return Err(RegionError::CollisionCountMismatch {
+                expected,
+                actual: self.blocked.len(),
+            });
         }
 
         let mut spawn_ids = HashSet::with_capacity(self.spawns.len());
@@ -110,9 +116,21 @@ mod tests {
             width: 3,
             height: 2,
             tile_size: 64,
-            tiles: vec![TileId(1), TileId(1), TileId(2), TileId(2), TileId(3), TileId(3)],
+            tiles: vec![
+                TileId(1),
+                TileId(1),
+                TileId(2),
+                TileId(2),
+                TileId(3),
+                TileId(3),
+            ],
             blocked: vec![false, false, true, false, true, false],
-            spawns: vec![SpawnDefinition { id: ContentId(200), kind: SpawnKind::Player, x: 1, y: 1 }],
+            spawns: vec![SpawnDefinition {
+                id: ContentId(200),
+                kind: SpawnKind::Player,
+                x: 1,
+                y: 1,
+            }],
         }
     }
 
@@ -138,21 +156,36 @@ mod tests {
     fn rejects_tile_count_mismatch() {
         let mut region = sample_region();
         region.tiles.pop();
-        assert_eq!(region.validate(), Err(RegionError::TileCountMismatch { expected: 6, actual: 5 }));
+        assert_eq!(
+            region.validate(),
+            Err(RegionError::TileCountMismatch {
+                expected: 6,
+                actual: 5
+            })
+        );
     }
 
     #[test]
     fn rejects_collision_count_mismatch() {
         let mut region = sample_region();
         region.blocked.pop();
-        assert_eq!(region.validate(), Err(RegionError::CollisionCountMismatch { expected: 6, actual: 5 }));
+        assert_eq!(
+            region.validate(),
+            Err(RegionError::CollisionCountMismatch {
+                expected: 6,
+                actual: 5
+            })
+        );
     }
 
     #[test]
     fn rejects_duplicate_spawn_ids() {
         let mut region = sample_region();
         region.spawns.push(region.spawns[0]);
-        assert_eq!(region.validate(), Err(RegionError::DuplicateSpawnId(ContentId(200))));
+        assert_eq!(
+            region.validate(),
+            Err(RegionError::DuplicateSpawnId(ContentId(200)))
+        );
     }
 
     #[test]
@@ -161,7 +194,11 @@ mod tests {
         region.spawns[0].x = region.width;
         assert_eq!(
             region.validate(),
-            Err(RegionError::SpawnOutOfBounds { spawn_id: ContentId(200), x: 3, y: 1 })
+            Err(RegionError::SpawnOutOfBounds {
+                spawn_id: ContentId(200),
+                x: 3,
+                y: 1
+            })
         );
     }
 }
