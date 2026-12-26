@@ -322,6 +322,34 @@ mod tests {
     }
 
     #[test]
+    fn pathfinding_routes_around_blocked_tiles_deterministically() {
+        let mut region = open_region();
+        region.blocked[5] = true;
+        let mut world = World::new();
+        world.set_region(&region).unwrap();
+
+        let waypoint = world
+            .next_path_waypoint(SimVec2::new(5_000, 15_000), SimVec2::new(25_000, 15_000))
+            .unwrap();
+        assert_eq!(waypoint, SimVec2::new(5_000, 5_000));
+    }
+
+    #[test]
+    fn pathfinding_returns_none_when_a_wall_seals_the_route() {
+        let mut region = open_region();
+        region.blocked[1] = true;
+        region.blocked[5] = true;
+        region.blocked[9] = true;
+        let mut world = World::new();
+        world.set_region(&region).unwrap();
+
+        assert_eq!(
+            world.next_path_waypoint(SimVec2::new(5_000, 15_000), SimVec2::new(25_000, 15_000)),
+            None
+        );
+    }
+
+    #[test]
     fn invalid_region_does_not_replace_current_collision_grid() {
         let mut world = World::new();
         world.set_region(&open_region()).unwrap();

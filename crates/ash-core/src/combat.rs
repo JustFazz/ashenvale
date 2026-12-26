@@ -254,6 +254,35 @@ mod tests {
     }
 
     #[test]
+    fn enemy_chase_uses_region_pathfinding_waypoint() {
+        use ash_data::{ContentId, RegionDefinition, TileId};
+
+        let (mut world, player, enemy) = combat_world();
+        let region = RegionDefinition {
+            id: ContentId(9),
+            width: 4,
+            height: 3,
+            tile_size: 10,
+            tiles: vec![TileId(0); 12],
+            blocked: vec![
+                false, false, false, false,
+                false, true, false, false,
+                false, false, false, false,
+            ],
+            spawns: Vec::new(),
+        };
+        world.set_region(&region).unwrap();
+        world.entities_mut().get_mut(player).unwrap().position = SimVec2::new(25_000, 15_000);
+        world.entities_mut().get_mut(enemy).unwrap().position = SimVec2::new(5_000, 15_000);
+
+        assert!(chase_target(&mut world, enemy, player, 500));
+        assert_eq!(
+            world.entities().get(enemy).unwrap().velocity,
+            SimVec2::new(0, -500)
+        );
+    }
+
+    #[test]
     fn enemy_transitions_from_chase_to_attack_and_defeated() {
         let (mut world, player, enemy) = combat_world();
         world.entities_mut().get_mut(enemy).unwrap().position = SimVec2::new(3_000, 0);
