@@ -16,12 +16,19 @@ a parallel collision grid, and typed spawn markers for players, enemies, and NPC
 - tile_at and is_blocked return None for out-of-bounds coordinates.
 
 The collision grid uses one boolean per tile: true blocks movement, false permits movement.
-This is static region metadata only; runtime movement and pathfinding do not yet consume it.
+ash-core can install a validated RegionDefinition through World::set_region. The authoritative
+simulation resolves X and Y movement separately, checks every crossed tile (preventing
+high-velocity tunneling), and treats positions outside region bounds as solid. Collision is
+point-based at the entity origin; entity radius/footprint and pathfinding are future work.
+A failed region validation leaves the currently installed collision grid unchanged.
+
 The model is intentionally independent of serialization format. Versioned asset loading,
 content catalogs, richer collision shapes, NPC behavior, item definitions, and progression
-are subsequent G4 work. Region definitions are not yet loaded by the client or server.
+are subsequent G4 work. Region definitions are not yet loaded from external files by client
+or server.
 
 ## Tests
 
-Automated tests cover row-major tile and collision lookup, tile/collision count mismatch,
-duplicate spawn IDs, and out-of-bounds spawn markers.
+Automated tests cover row-major tile and collision lookup, structural validation, movement
+through open tiles, blocked-tile rejection including large displacement, axis-separated
+wall sliding, solid region bounds, and preserving the previous grid on invalid replacement.

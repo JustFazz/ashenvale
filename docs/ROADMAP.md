@@ -56,14 +56,16 @@ A gate is complete only when its acceptance criteria are met, tests pass, and do
 - [x] Player keyboard/touch attack input and combat feedback.
 - [x] Player/enemy health-bar presentation.
 - [x] Automated combat and enemy state-transition tests.
-- [ ] Collision, obstacle-aware movement, and enemy return behavior.
-- [ ] Rust CI and Android ARM64 APK verified for the integrated combat client.
-- [ ] Physical-device combat smoke test.
+- [x] World movement now resolves against the active region collision grid.
+- [ ] Obstacle-aware enemy pathfinding and return behavior.
+- [ ] Physical-device combat and collision smoke test.
 
 ## G4 status
 - [x] Static region definition with stable content ID, dimensions, tile size, and row-major tile grid.
 - [x] Typed player/enemy/NPC spawn markers.
 - [x] Structural validation for dimensions, tile/collision counts, duplicate spawn IDs, and spawn bounds.
 - [x] Static per-tile collision grid and bounds-safe lookup.
+- [x] Validated region collision grid integrated into ash-core world movement.
 - [ ] Asset serialization/loading and content versioning.
-- [ ] Collision metadata, NPC definitions, item definitions, and progression content.
+- [ ] Client/server region loading and spawn instantiation.
+- [ ] Collision footprints, pathfinding, NPC definitions, item definitions, and progression content.
