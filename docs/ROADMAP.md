@@ -74,5 +74,6 @@ A gate is complete only when its acceptance criteria are met, tests pass, and do
 - [x] Dedicated server file-based region loading and spawn instantiation.
 - [x] Runtime region entity ownership and safe unload/reload generation tracking.
 - [x] Server-side player-session admission and 16-player capacity enforcement (transport-independent).
+- [x] Multi-region session directory with global session/character uniqueness and safe region removal.
 - [ ] Wire authenticated network connections into region admission/disconnect lifecycle.
 - [ ] Collision footprints, NPC definitions, item definitions, and progression content.

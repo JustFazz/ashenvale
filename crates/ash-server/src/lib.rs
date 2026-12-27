@@ -171,3 +171,176 @@ mod tests {
         assert_eq!(region.player_count(), 1);
     }
 }
+
+use std::collections::HashMap;
+
+/// Errors from the multi-region session directory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DirectoryError {
+    RegionAlreadyRegistered(ContentId),
+    UnknownRegion(ContentId),
+    RegionNotEmpty(ContentId),
+    DuplicateSession(SessionId),
+    CharacterAlreadyOnline(CharacterId),
+    Admission(AdmissionError),
+}
+
+/// Owns region admission registries and enforces identity uniqueness across regions.
+///
+/// Authentication remains the responsibility of the caller. Register a region
+/// after its world instance is ready, then admit only authenticated players.
+#[derive(Debug, Default)]
+pub struct RegionDirectory {
+    regions: HashMap<ContentId, RegionSession>,
+    session_regions: HashMap<SessionId, ContentId>,
+    online_characters: HashMap<CharacterId, SessionId>,
+}
+
+impl RegionDirectory {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn register_region(&mut self, region_id: ContentId) -> Result<(), DirectoryError> {
+        if self.regions.contains_key(&region_id) {
+            return Err(DirectoryError::RegionAlreadyRegistered(region_id));
+        }
+        self.regions.insert(region_id, RegionSession::new(region_id));
+        Ok(())
+    }
+
+    /// A region can only be removed after all its sessions have disconnected.
+    pub fn unregister_region(&mut self, region_id: ContentId) -> Result<(), DirectoryError> {
+        let region = self
+            .regions
+            .get(&region_id)
+            .ok_or(DirectoryError::UnknownRegion(region_id))?;
+        if region.player_count() != 0 {
+            return Err(DirectoryError::RegionNotEmpty(region_id));
+        }
+        self.regions.remove(&region_id);
+        Ok(())
+    }
+
+    pub fn admit(
+        &mut self,
+        region_id: ContentId,
+        player: PlayerSession,
+    ) -> Result<(), DirectoryError> {
+        if !self.regions.contains_key(&region_id) {
+            return Err(DirectoryError::UnknownRegion(region_id));
+        }
+        if self.session_regions.contains_key(&player.session_id) {
+            return Err(DirectoryError::DuplicateSession(player.session_id));
+        }
+        if self.online_characters.contains_key(&player.character_id) {
+            return Err(DirectoryError::CharacterAlreadyOnline(player.character_id));
+        }
+
+        self.regions
+            .get_mut(&region_id)
+            .expect("region existence checked above")
+            .admit(player)
+            .map_err(DirectoryError::Admission)?;
+        self.session_regions.insert(player.session_id, region_id);
+        self.online_characters
+            .insert(player.character_id, player.session_id);
+        Ok(())
+    }
+
+    /// Disconnects a session and releases its global identity reservation.
+    pub fn disconnect(&mut self, session_id: SessionId) -> Option<(ContentId, PlayerSession)> {
+        let region_id = *self.session_regions.get(&session_id)?;
+        let player = self.regions.get_mut(&region_id)?.disconnect(session_id)?;
+        self.session_regions.remove(&session_id);
+        self.online_characters.remove(&player.character_id);
+        Some((region_id, player))
+    }
+
+    pub fn player_count(&self, region_id: ContentId) -> Option<usize> {
+        self.regions.get(&region_id).map(RegionSession::player_count)
+    }
+
+    pub fn region_count(&self) -> usize {
+        self.regions.len()
+    }
+}
+
+#[cfg(test)]
+mod directory_tests {
+    use super::{DirectoryError, PlayerSession, RegionDirectory, SessionId};
+    use ash_data::{AccountId, CharacterId, ContentId};
+
+    fn player(session: u128) -> PlayerSession {
+        PlayerSession {
+            session_id: SessionId(session),
+            account_id: AccountId(session + 1_000),
+            character_id: CharacterId(session + 2_000),
+        }
+    }
+
+    #[test]
+    fn prevents_session_and_character_duplicates_across_regions() {
+        let mut directory = RegionDirectory::new();
+        let first_region = ContentId(1);
+        let second_region = ContentId(2);
+        directory.register_region(first_region).unwrap();
+        directory.register_region(second_region).unwrap();
+        let first = player(10);
+        directory.admit(first_region, first).unwrap();
+
+        assert_eq!(
+            directory.admit(second_region, first),
+            Err(DirectoryError::DuplicateSession(first.session_id))
+        );
+        let duplicate_character = PlayerSession {
+            session_id: SessionId(11),
+            ..first
+        };
+        assert_eq!(
+            directory.admit(second_region, duplicate_character),
+            Err(DirectoryError::CharacterAlreadyOnline(first.character_id))
+        );
+        assert_eq!(directory.player_count(first_region), Some(1));
+        assert_eq!(directory.player_count(second_region), Some(0));
+    }
+
+    #[test]
+    fn disconnect_releases_global_identity_for_another_region() {
+        let mut directory = RegionDirectory::new();
+        let first_region = ContentId(1);
+        let second_region = ContentId(2);
+        directory.register_region(first_region).unwrap();
+        directory.register_region(second_region).unwrap();
+        let first = player(10);
+        directory.admit(first_region, first).unwrap();
+
+        assert_eq!(
+            directory.disconnect(first.session_id),
+            Some((first_region, first))
+        );
+        let replacement = PlayerSession {
+            session_id: SessionId(12),
+            ..first
+        };
+        directory.admit(second_region, replacement).unwrap();
+        assert_eq!(directory.player_count(first_region), Some(0));
+        assert_eq!(directory.player_count(second_region), Some(1));
+    }
+
+    #[test]
+    fn refuses_to_unregister_a_region_with_active_players() {
+        let mut directory = RegionDirectory::new();
+        let region_id = ContentId(3);
+        directory.register_region(region_id).unwrap();
+        directory.admit(region_id, player(1)).unwrap();
+
+        assert_eq!(
+            directory.unregister_region(region_id),
+            Err(DirectoryError::RegionNotEmpty(region_id))
+        );
+        directory.disconnect(SessionId(1)).unwrap();
+        directory.unregister_region(region_id).unwrap();
+        assert_eq!(directory.region_count(), 0);
+    }
+}
