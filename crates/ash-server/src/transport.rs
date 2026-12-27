@@ -530,7 +530,6 @@ mod rate_limit_tests {
     }
 }
 
-
 #[cfg(test)]
 mod frame_timeout_tests {
     use super::read_packet;
@@ -557,9 +556,15 @@ mod frame_timeout_tests {
         let payload = serde_json::to_vec(&ClientPacket::Ping).expect("serialize ping");
         let frame = encode_frame(&payload).expect("encode ping frame");
 
-        client.write_all(&frame[..2]).await.expect("write partial header");
+        client
+            .write_all(&frame[..2])
+            .await
+            .expect("write partial header");
         sleep(Duration::from_millis(70)).await;
-        client.write_all(&frame[2..4]).await.expect("complete header");
+        client
+            .write_all(&frame[2..4])
+            .await
+            .expect("complete header");
         sleep(Duration::from_millis(70)).await;
         // The server may already have closed the timed-out connection.
         let _ = client.write_all(&frame[4..]).await;
