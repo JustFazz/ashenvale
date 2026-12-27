@@ -427,6 +427,7 @@ pub enum HandshakeError {
     UnexpectedMessage,
     IncompatibleProtocol { client: u16, server: u16 },
     SessionIdExhausted,
+    AuthenticationFailed,
     Admission(DirectoryError),
 }
 
@@ -491,7 +492,7 @@ impl ConnectionHandshake {
             Ok(identity) => identity,
             Err(_) => {
                 self.phase = ConnectionPhase::Closed;
-                return Err(HandshakeError::UnexpectedMessage);
+                return Err(HandshakeError::AuthenticationFailed);
             }
         };
         let session_id = match ids.allocate() {
@@ -616,7 +617,7 @@ mod handshake_tests {
 
         assert_eq!(
             connection.authenticate("invalid", &TestVerifier, &SessionIdAllocator::new(), &mut directory),
-            Err(HandshakeError::UnexpectedMessage)
+            Err(HandshakeError::AuthenticationFailed)
         );
         assert_eq!(connection.phase(), ConnectionPhase::Closed);
         assert_eq!(directory.player_count(ContentId(9)), Some(0));
