@@ -12,9 +12,11 @@ use ash_protocol::{
     encode_frame, ClientPacket, FrameDecoder, FrameError, ServerMessage, MAX_FRAME_SIZE,
     PROTOCOL_VERSION,
 };
+use std::collections::{HashMap, VecDeque};
 use std::io;
+use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Semaphore;
@@ -39,8 +41,59 @@ impl Default for TcpServerConfig {
     }
 }
 
+/// Sliding-window limit applied to new TCP handshakes, keyed by peer IP.
+#[derive(Debug)]
+struct HandshakeRateLimiter {
+    attempts: HashMap<IpAddr, VecDeque<Instant>>,
+    window: Duration,
+    max_attempts: usize,
+    max_tracked_ips: usize,
+}
+
+impl Default for HandshakeRateLimiter {
+    fn default() -> Self {
+        Self {
+            attempts: HashMap::new(),
+            window: Duration::from_secs(60),
+            max_attempts: 10,
+            max_tracked_ips: 4096,
+        }
+    }
+}
+
+impl HandshakeRateLimiter {
+    fn allow(&mut self, ip: IpAddr) -> bool {
+        self.allow_at(ip, Instant::now())
+    }
+
+    fn allow_at(&mut self, ip: IpAddr, now: Instant) -> bool {
+        // Prune expired entries globally so abandoned IPs cannot grow this map forever.
+        self.attempts.retain(|_, timestamps| {
+            while timestamps
+                .front()
+                .is_some_and(|timestamp| now.duration_since(*timestamp) >= self.window)
+            {
+                timestamps.pop_front();
+            }
+            !timestamps.is_empty()
+        });
+
+        if !self.attempts.contains_key(&ip) && self.attempts.len() >= self.max_tracked_ips {
+            return false;
+        }
+
+        let timestamps = self.attempts.entry(ip).or_default();
+        if timestamps.len() >= self.max_attempts {
+            return false;
+        }
+        timestamps.push_back(now);
+        true
+    }
+}
+
 /// Accepts TCP connections indefinitely and handles each connection in a task.
 ///
+/// New handshakes are limited to 10 attempts per IP per 60-second sliding window.
 /// A single shared directory enforces global account/character uniqueness.
 /// The verifier must validate credentials and character ownership.
 pub async fn serve_tcp<V>(
@@ -55,8 +108,13 @@ where
     V: CredentialVerifier + Send + Sync + 'static,
 {
     let connection_slots = Arc::new(Semaphore::new(config.max_connections));
+    let mut rate_limiter = HandshakeRateLimiter::default();
     loop {
-        let (stream, _) = listener.accept().await?;
+        let (stream, peer_addr) = listener.accept().await?;
+        if !rate_limiter.allow(peer_addr.ip()) {
+            drop(stream);
+            continue;
+        }
         let Ok(connection_slot) = Arc::clone(&connection_slots).try_acquire_owned() else {
             // Do not spawn tasks or retain sockets when the server is at capacity.
             drop(stream);
@@ -408,5 +466,63 @@ mod tests {
         assert_eq!(directory.lock().unwrap().player_count(region_id), Some(0));
 
         server.abort();
+    }
+}
+
+
+#[cfg(test)]
+mod rate_limit_tests {
+    use super::HandshakeRateLimiter;
+    use std::net::{IpAddr, Ipv4Addr};
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn allows_ten_handshakes_per_ip_in_a_sliding_window() {
+        let mut limiter = HandshakeRateLimiter::default();
+        let ip = IpAddr::V4(Ipv4Addr::LOCALHOST);
+        let start = Instant::now();
+
+        for offset in 0..10 {
+            assert!(limiter.allow_at(ip, start + Duration::from_secs(offset)));
+        }
+        assert!(!limiter.allow_at(ip, start + Duration::from_secs(11)));
+    }
+
+    #[test]
+    fn expires_attempts_after_sixty_seconds() {
+        let mut limiter = HandshakeRateLimiter::default();
+        let ip = IpAddr::V4(Ipv4Addr::LOCALHOST);
+        let start = Instant::now();
+
+        for offset in 0..10 {
+            assert!(limiter.allow_at(ip, start + Duration::from_secs(offset)));
+        }
+        assert!(limiter.allow_at(ip, start + Duration::from_secs(70)));
+    }
+
+    #[test]
+    fn tracks_different_ips_independently() {
+        let mut limiter = HandshakeRateLimiter::default();
+        let first = IpAddr::V4(Ipv4Addr::LOCALHOST);
+        let second = IpAddr::V4(Ipv4Addr::new(192, 0, 2, 1));
+        let now = Instant::now();
+
+        for _ in 0..10 {
+            assert!(limiter.allow_at(first, now));
+        }
+        assert!(!limiter.allow_at(first, now));
+        assert!(limiter.allow_at(second, now));
+    }
+
+    #[test]
+    fn refuses_new_ips_when_tracking_capacity_is_full() {
+        let mut limiter = HandshakeRateLimiter::default();
+        limiter.max_tracked_ips = 1;
+        let first = IpAddr::V4(Ipv4Addr::LOCALHOST);
+        let second = IpAddr::V4(Ipv4Addr::new(192, 0, 2, 1));
+        let now = Instant::now();
+
+        assert!(limiter.allow_at(first, now));
+        assert!(!limiter.allow_at(second, now));
     }
 }
