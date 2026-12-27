@@ -70,5 +70,7 @@ A gate is complete only when its acceptance criteria are met, tests pass, and do
 - [x] Strict JSON region asset envelope with format identifier and schema version 1.
 - [x] Decode-time structural validation and round-trip/version/format tests.
 - [x] Starter region JSON fixture.
-- [ ] Client/server region loading and spawn instantiation.
+- [x] Client embedded region loading and spawn instantiation.
+- [x] Dedicated server file-based region loading and spawn instantiation.
+- [ ] Server region lifecycle, reload semantics, and session ownership.
 - [ ] Collision footprints, NPC definitions, item definitions, and progression content.
