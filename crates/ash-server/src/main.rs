@@ -24,7 +24,11 @@ async fn main() -> Result<(), Box<dyn Error>> {
     );
     println!("Runtime entities instantiated: {}", spawned.len());
     println!("Region collision grid installed.");
-    println!("Player capacity: {}/{}", sessions.player_count(), sessions.capacity());
+    println!(
+        "Player capacity: {}/{}",
+        sessions.player_count(),
+        sessions.capacity()
+    );
     println!("Network transport and authentication are not enabled yet.");
     Ok(())
 }

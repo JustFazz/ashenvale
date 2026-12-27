@@ -56,11 +56,21 @@ impl RegionSession {
         }
     }
 
-    pub const fn region_id(&self) -> ContentId { self.region_id }
-    pub const fn capacity(&self) -> usize { self.capacity }
-    pub fn player_count(&self) -> usize { self.sessions.len() }
-    pub fn is_full(&self) -> bool { self.player_count() >= self.capacity }
-    pub fn contains_session(&self, id: SessionId) -> bool { self.sessions.contains_key(&id) }
+    pub const fn region_id(&self) -> ContentId {
+        self.region_id
+    }
+    pub const fn capacity(&self) -> usize {
+        self.capacity
+    }
+    pub fn player_count(&self) -> usize {
+        self.sessions.len()
+    }
+    pub fn is_full(&self) -> bool {
+        self.player_count() >= self.capacity
+    }
+    pub fn contains_session(&self, id: SessionId) -> bool {
+        self.sessions.contains_key(&id)
+    }
 
     pub fn admit(&mut self, player: PlayerSession) -> Result<(), AdmissionError> {
         if self.sessions.contains_key(&player.session_id) {
@@ -70,7 +80,9 @@ impl RegionSession {
             return Err(AdmissionError::CharacterAlreadyOnline(player.character_id));
         }
         if self.is_full() {
-            return Err(AdmissionError::RegionFull { capacity: self.capacity });
+            return Err(AdmissionError::RegionFull {
+                capacity: self.capacity,
+            });
         }
         self.online_characters.insert(player.character_id);
         self.sessions.insert(player.session_id, player);
@@ -110,7 +122,10 @@ mod tests {
         }
         assert_eq!(region.player_count(), 16);
         assert!(region.is_full());
-        assert_eq!(region.admit(player(17)), Err(AdmissionError::RegionFull { capacity: 16 }));
+        assert_eq!(
+            region.admit(player(17)),
+            Err(AdmissionError::RegionFull { capacity: 16 })
+        );
         assert_eq!(region.player_count(), 16);
     }
 
@@ -118,7 +133,10 @@ mod tests {
     fn rejects_duplicate_session_ids_without_mutating_state() {
         let mut region = RegionSession::new(ContentId(7));
         region.admit(player(1)).unwrap();
-        assert_eq!(region.admit(player(1)), Err(AdmissionError::DuplicateSession(SessionId(1))));
+        assert_eq!(
+            region.admit(player(1)),
+            Err(AdmissionError::DuplicateSession(SessionId(1)))
+        );
         assert_eq!(region.player_count(), 1);
     }
 
@@ -127,8 +145,14 @@ mod tests {
         let mut region = RegionSession::new(ContentId(7));
         let first = player(1);
         region.admit(first).unwrap();
-        let second = PlayerSession { session_id: SessionId(2), ..first };
-        assert_eq!(region.admit(second), Err(AdmissionError::CharacterAlreadyOnline(first.character_id)));
+        let second = PlayerSession {
+            session_id: SessionId(2),
+            ..first
+        };
+        assert_eq!(
+            region.admit(second),
+            Err(AdmissionError::CharacterAlreadyOnline(first.character_id))
+        );
         assert_eq!(region.player_count(), 1);
     }
 
@@ -139,7 +163,10 @@ mod tests {
         region.admit(first).unwrap();
         assert_eq!(region.disconnect(first.session_id), Some(first));
         assert_eq!(region.disconnect(first.session_id), None);
-        let replacement = PlayerSession { session_id: SessionId(2), ..first };
+        let replacement = PlayerSession {
+            session_id: SessionId(2),
+            ..first
+        };
         region.admit(replacement).unwrap();
         assert_eq!(region.player_count(), 1);
     }
