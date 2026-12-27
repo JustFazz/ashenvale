@@ -76,5 +76,6 @@ A gate is complete only when its acceptance criteria are met, tests pass, and do
 - [x] Server-side player-session admission and 16-player capacity enforcement (transport-independent).
 - [x] Multi-region session directory with global session/character uniqueness and safe region removal.
 - [x] Transport-independent protocol handshake and credential-verifier boundary wired into region admission/disconnect lifecycle.
+- [x] Bounded length-prefixed wire framing with incremental decoding and malformed/oversized frame tests.
 - [ ] Implement encrypted network transport and production credential verifier.
 - [ ] Collision footprints, NPC definitions, item definitions, and progression content.

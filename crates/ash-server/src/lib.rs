@@ -5,8 +5,8 @@
 
 use ash_data::{AccountId, CharacterId, ContentId};
 use ash_protocol::{check_compatibility, ClientHello, Compatibility, PROTOCOL_VERSION};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Maximum number of concurrently admitted player sessions in one region.
 pub const MAX_PLAYERS_PER_REGION: usize = 16;
@@ -360,7 +360,6 @@ mod directory_tests {
     }
 }
 
-
 /// Authenticated identity returned by a trusted credential verifier.
 ///
 /// Constructing this value asserts that the credential has already been
@@ -534,8 +533,8 @@ impl ConnectionHandshake {
 #[cfg(test)]
 mod handshake_tests {
     use super::{
-        ConnectionHandshake, ConnectionPhase, CredentialVerifier, HandshakeError,
-        RegionDirectory, SessionIdAllocator, VerifiedIdentity,
+        ConnectionHandshake, ConnectionPhase, CredentialVerifier, HandshakeError, RegionDirectory,
+        SessionIdAllocator, VerifiedIdentity,
     };
     use ash_data::{AccountId, CharacterId, ContentId};
     use ash_protocol::{ClientHello, PROTOCOL_VERSION};
@@ -571,7 +570,12 @@ mod handshake_tests {
         let ids = SessionIdAllocator::new();
 
         assert_eq!(
-            connection.authenticate("valid-test-credential", &TestVerifier, &ids, &mut directory),
+            connection.authenticate(
+                "valid-test-credential",
+                &TestVerifier,
+                &ids,
+                &mut directory
+            ),
             Err(HandshakeError::UnexpectedMessage)
         );
         assert_eq!(connection.phase(), ConnectionPhase::AwaitingHello);
@@ -616,7 +620,12 @@ mod handshake_tests {
         connection.receive_hello(&hello(PROTOCOL_VERSION)).unwrap();
 
         assert_eq!(
-            connection.authenticate("invalid", &TestVerifier, &SessionIdAllocator::new(), &mut directory),
+            connection.authenticate(
+                "invalid",
+                &TestVerifier,
+                &SessionIdAllocator::new(),
+                &mut directory
+            ),
             Err(HandshakeError::AuthenticationFailed)
         );
         assert_eq!(connection.phase(), ConnectionPhase::Closed);
@@ -630,7 +639,12 @@ mod handshake_tests {
         directory.register_region(ContentId(9)).unwrap();
         connection.receive_hello(&hello(PROTOCOL_VERSION)).unwrap();
         let session = connection
-            .authenticate("valid-test-credential", &TestVerifier, &SessionIdAllocator::new(), &mut directory)
+            .authenticate(
+                "valid-test-credential",
+                &TestVerifier,
+                &SessionIdAllocator::new(),
+                &mut directory,
+            )
             .unwrap();
 
         assert!(connection.close(&mut directory).is_some());
