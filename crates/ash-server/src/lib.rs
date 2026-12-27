@@ -405,7 +405,7 @@ impl SessionIdAllocator {
 
     pub fn allocate(&self) -> Option<SessionId> {
         self.next
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
                 current.checked_add(1)
             })
             .ok()
