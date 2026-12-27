@@ -320,11 +320,26 @@ fn attack_feedback(result: AttackResult, actor: &str) -> String {
 
 #[macroquad::main(window_conf)]
 async fn main() {
+    let asset = ash_data::RegionAsset::from_json(include_str!(
+        "../assets/regions/starter-field.json"
+    ))
+    .expect("embedded starter region asset is valid");
     let mut world = World::new();
-    let player = world.spawn(SimVec2::ZERO, SimVec2::ZERO, 100);
-    let enemy = world.spawn(SimVec2::new(30_000, 0), SimVec2::ZERO, 45);
-    world.entities_mut().get_mut(player).unwrap().faction = 1;
-    world.entities_mut().get_mut(enemy).unwrap().faction = 2;
+    let spawned = world
+        .load_region(&asset)
+        .expect("starter region loads into the simulation");
+
+    let mut player = None;
+    let mut enemy = None;
+    for (marker, entity_id) in asset.region.spawns.iter().zip(spawned.iter()) {
+        match marker.kind {
+            ash_data::SpawnKind::Player => player = Some(*entity_id),
+            ash_data::SpawnKind::Enemy => enemy = Some(*entity_id),
+            ash_data::SpawnKind::Npc => {}
+        }
+    }
+    let player = player.expect("starter region has a player spawn");
+    let enemy = enemy.expect("starter region has an enemy spawn");
 
     let mut stepper = FixedStepper::new(STEP, 5);
     let mut enemy_state = EnemyState::Idle;
