@@ -56,10 +56,7 @@ where
         let directory = Arc::clone(&directory);
         let ids = Arc::clone(&ids);
         tokio::spawn(async move {
-            let _ = handle_connection(
-                stream, region_id, verifier, directory, ids, config,
-            )
-            .await;
+            let _ = handle_connection(stream, region_id, verifier, directory, ids, config).await;
         });
     }
 }
@@ -79,9 +76,15 @@ where
     let hello = read_packet(&mut stream, config.handshake_timeout).await?;
     let hello = match hello {
         ClientPacket::Hello { hello } => hello,
-        _ => return write_message(&mut stream, &ServerMessage::Rejected {
-            reason: "hello_required".to_owned(),
-        }).await,
+        _ => {
+            return write_message(
+                &mut stream,
+                &ServerMessage::Rejected {
+                    reason: "hello_required".to_owned(),
+                },
+            )
+            .await
+        }
     };
 
     if let Err(error) = handshake.receive_hello(&hello) {
@@ -89,9 +92,12 @@ where
             HandshakeError::IncompatibleProtocol { .. } => "protocol_mismatch",
             _ => "invalid_handshake",
         };
-        return write_message(&mut stream, &ServerMessage::Rejected {
-            reason: reason.to_owned(),
-        })
+        return write_message(
+            &mut stream,
+            &ServerMessage::Rejected {
+                reason: reason.to_owned(),
+            },
+        )
         .await;
     }
 
@@ -107,9 +113,12 @@ where
     let credential = match auth {
         ClientPacket::Authenticate { credential } => credential,
         _ => {
-            return write_message(&mut stream, &ServerMessage::Rejected {
-                reason: "authentication_required".to_owned(),
-            })
+            return write_message(
+                &mut stream,
+                &ServerMessage::Rejected {
+                    reason: "authentication_required".to_owned(),
+                },
+            )
             .await;
         }
     };
@@ -161,10 +170,7 @@ where
     result
 }
 
-async fn read_packet(
-    stream: &mut TcpStream,
-    limit: Duration,
-) -> io::Result<ClientPacket> {
+async fn read_packet(stream: &mut TcpStream, limit: Duration) -> io::Result<ClientPacket> {
     let mut header = [0_u8; 4];
     timeout(limit, stream.read_exact(&mut header))
         .await
@@ -195,7 +201,10 @@ async fn write_message(stream: &mut TcpStream, message: &ServerMessage) -> io::R
 }
 
 fn frame_error_to_io(error: FrameError) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, format!("frame error: {error:?}"))
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!("frame error: {error:?}"),
+    )
 }
 
 /// Exposes the incremental decoder to custom transports and integration tests.
