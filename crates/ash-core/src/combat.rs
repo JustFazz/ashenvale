@@ -264,7 +264,9 @@ mod tests {
             height: 3,
             tile_size: 10,
             tiles: vec![TileId(0); 12],
-            blocked: vec![false, false, false, false, false, true, false, false, false, false, false, false],
+            blocked: vec![
+                false, false, false, false, false, true, false, false, false, false, false, false,
+            ],
             spawns: Vec::new(),
         };
         world.set_region(&region).unwrap();
