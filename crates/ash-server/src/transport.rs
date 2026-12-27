@@ -215,13 +215,10 @@ pub fn decode_tcp_frames(
     decoder.push(bytes)
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::{serve_tcp, TcpServerConfig};
-    use crate::{
-        CredentialVerifier, RegionDirectory, SessionIdAllocator, VerifiedIdentity,
-    };
+    use crate::{CredentialVerifier, RegionDirectory, SessionIdAllocator, VerifiedIdentity};
     use ash_data::{AccountId, CharacterId, ContentId};
     use ash_protocol::{encode_frame, ClientHello, ClientPacket, ServerMessage, PROTOCOL_VERSION};
     use std::sync::{Arc, Mutex};
@@ -254,7 +251,10 @@ mod tests {
 
     async fn read_message(stream: &mut TcpStream) -> ServerMessage {
         let mut header = [0_u8; 4];
-        stream.read_exact(&mut header).await.expect("read frame header");
+        stream
+            .read_exact(&mut header)
+            .await
+            .expect("read frame header");
         let length = u32::from_be_bytes(header) as usize;
         let mut payload = vec![0_u8; length];
         stream
