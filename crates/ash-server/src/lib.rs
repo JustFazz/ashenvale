@@ -570,12 +570,7 @@ mod handshake_tests {
         let ids = SessionIdAllocator::new();
 
         assert_eq!(
-            connection.authenticate(
-                "valid-test-credential",
-                &TestVerifier,
-                &ids,
-                &mut directory
-            ),
+            connection.authenticate("valid-test-credential", &TestVerifier, &ids, &mut directory),
             Err(HandshakeError::UnexpectedMessage)
         );
         assert_eq!(connection.phase(), ConnectionPhase::AwaitingHello);
@@ -653,3 +648,6 @@ mod handshake_tests {
         assert!(directory.disconnect(session).is_none());
     }
 }
+
+
+pub mod transport;

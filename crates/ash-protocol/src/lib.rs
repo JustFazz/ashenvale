@@ -14,6 +14,15 @@ pub struct ClientHello {
 pub enum ServerMessage {
     Accepted { protocol_version: u16 },
     Rejected { reason: String },
+    Pong,
+}
+
+/// Client packets carried inside length-prefixed TCP frames.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ClientPacket {
+    Hello { hello: ClientHello },
+    Authenticate { credential: String },
+    Ping,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,7 +66,6 @@ mod tests {
         );
     }
 }
-
 
 /// Maximum payload size accepted by the wire framing layer (1 MiB).
 pub const MAX_FRAME_SIZE: usize = 1024 * 1024;
