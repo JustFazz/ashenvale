@@ -203,7 +203,8 @@ impl RegionDirectory {
         if self.regions.contains_key(&region_id) {
             return Err(DirectoryError::RegionAlreadyRegistered(region_id));
         }
-        self.regions.insert(region_id, RegionSession::new(region_id));
+        self.regions
+            .insert(region_id, RegionSession::new(region_id));
         Ok(())
     }
 
