@@ -291,9 +291,24 @@ mod tests {
             tiles: vec![TileId(0); 6],
             blocked: vec![false; 6],
             spawns: vec![
-                SpawnDefinition { id: ContentId(10), kind: SpawnKind::Player, x: 0, y: 1 },
-                SpawnDefinition { id: ContentId(11), kind: SpawnKind::Enemy, x: 2, y: 0 },
-                SpawnDefinition { id: ContentId(12), kind: SpawnKind::Npc, x: 1, y: 1 },
+                SpawnDefinition {
+                    id: ContentId(10),
+                    kind: SpawnKind::Player,
+                    x: 0,
+                    y: 1,
+                },
+                SpawnDefinition {
+                    id: ContentId(11),
+                    kind: SpawnKind::Enemy,
+                    x: 2,
+                    y: 0,
+                },
+                SpawnDefinition {
+                    id: ContentId(12),
+                    kind: SpawnKind::Npc,
+                    x: 1,
+                    y: 1,
+                },
             ],
         };
         let asset = RegionAsset::new(region).unwrap();
@@ -301,10 +316,16 @@ mod tests {
         let ids = world.load_region(&asset).unwrap();
 
         assert_eq!(ids.len(), 3);
-        assert_eq!(world.entities().get(ids[0]).unwrap().position, SimVec2::new(32_000, 96_000));
+        assert_eq!(
+            world.entities().get(ids[0]).unwrap().position,
+            SimVec2::new(32_000, 96_000)
+        );
         assert_eq!(world.entities().get(ids[0]).unwrap().health, 100);
         assert_eq!(world.entities().get(ids[0]).unwrap().faction, 1);
-        assert_eq!(world.entities().get(ids[1]).unwrap().position, SimVec2::new(160_000, 32_000));
+        assert_eq!(
+            world.entities().get(ids[1]).unwrap().position,
+            SimVec2::new(160_000, 32_000)
+        );
         assert_eq!(world.entities().get(ids[1]).unwrap().health, 45);
         assert_eq!(world.entities().get(ids[1]).unwrap().faction, 2);
         assert_eq!(world.entities().get(ids[2]).unwrap().faction, 0);
