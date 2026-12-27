@@ -214,3 +214,176 @@ pub fn decode_tcp_frames(
 ) -> Result<Vec<Vec<u8>>, FrameError> {
     decoder.push(bytes)
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::{serve_tcp, TcpServerConfig};
+    use crate::{
+        CredentialVerifier, RegionDirectory, SessionIdAllocator, VerifiedIdentity,
+    };
+    use ash_data::{AccountId, CharacterId, ContentId};
+    use ash_protocol::{encode_frame, ClientHello, ClientPacket, ServerMessage, PROTOCOL_VERSION};
+    use std::sync::{Arc, Mutex};
+    use std::time::Duration;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, TcpStream};
+    use tokio::time::{sleep, timeout};
+
+    struct TestVerifier;
+
+    impl CredentialVerifier for TestVerifier {
+        type Error = ();
+
+        fn verify(&self, credential: &str) -> Result<VerifiedIdentity, Self::Error> {
+            if credential != "valid-test-credential" {
+                return Err(());
+            }
+            Ok(VerifiedIdentity::from_verified_claims(
+                AccountId(101),
+                CharacterId(202),
+            ))
+        }
+    }
+
+    async fn send_packet(stream: &mut TcpStream, packet: &ClientPacket) {
+        let payload = serde_json::to_vec(packet).expect("serialize client packet");
+        let frame = encode_frame(&payload).expect("encode client frame");
+        stream.write_all(&frame).await.expect("write client frame");
+    }
+
+    async fn read_message(stream: &mut TcpStream) -> ServerMessage {
+        let mut header = [0_u8; 4];
+        stream.read_exact(&mut header).await.expect("read frame header");
+        let length = u32::from_be_bytes(header) as usize;
+        let mut payload = vec![0_u8; length];
+        stream
+            .read_exact(&mut payload)
+            .await
+            .expect("read frame payload");
+        serde_json::from_slice(&payload).expect("decode server message")
+    }
+
+    fn hello_packet() -> ClientPacket {
+        ClientPacket::Hello {
+            hello: ClientHello {
+                protocol_version: PROTOCOL_VERSION,
+                client_build: "transport-test".to_owned(),
+            },
+        }
+    }
+
+    #[tokio::test]
+    async fn tcp_transport_completes_handshake_heartbeat_and_disconnect_cleanup() {
+        let region_id = ContentId(77);
+        let mut initial_directory = RegionDirectory::new();
+        initial_directory
+            .register_region(region_id)
+            .expect("register test region");
+        let directory = Arc::new(Mutex::new(initial_directory));
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind loopback listener");
+        let address = listener.local_addr().expect("listener address");
+        let server = tokio::spawn(serve_tcp(
+            listener,
+            region_id,
+            Arc::new(TestVerifier),
+            Arc::clone(&directory),
+            Arc::new(SessionIdAllocator::new()),
+            TcpServerConfig {
+                handshake_timeout: Duration::from_secs(2),
+                idle_timeout: Duration::from_secs(2),
+            },
+        ));
+
+        let mut client = TcpStream::connect(address)
+            .await
+            .expect("connect test client");
+        send_packet(&mut client, &hello_packet()).await;
+        assert_eq!(
+            read_message(&mut client).await,
+            ServerMessage::Accepted {
+                protocol_version: PROTOCOL_VERSION,
+            }
+        );
+
+        send_packet(
+            &mut client,
+            &ClientPacket::Authenticate {
+                credential: "valid-test-credential".to_owned(),
+            },
+        )
+        .await;
+        send_packet(&mut client, &ClientPacket::Ping).await;
+        assert_eq!(read_message(&mut client).await, ServerMessage::Pong);
+        assert_eq!(directory.lock().unwrap().player_count(region_id), Some(1));
+
+        client.shutdown().await.expect("close client write half");
+        timeout(Duration::from_secs(2), async {
+            loop {
+                if directory.lock().unwrap().player_count(region_id) == Some(0) {
+                    break;
+                }
+                sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .expect("server releases session after disconnect");
+
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn tcp_transport_rejects_invalid_credentials_without_admission() {
+        let region_id = ContentId(78);
+        let mut initial_directory = RegionDirectory::new();
+        initial_directory
+            .register_region(region_id)
+            .expect("register test region");
+        let directory = Arc::new(Mutex::new(initial_directory));
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind loopback listener");
+        let address = listener.local_addr().expect("listener address");
+        let server = tokio::spawn(serve_tcp(
+            listener,
+            region_id,
+            Arc::new(TestVerifier),
+            Arc::clone(&directory),
+            Arc::new(SessionIdAllocator::new()),
+            TcpServerConfig {
+                handshake_timeout: Duration::from_secs(2),
+                idle_timeout: Duration::from_secs(2),
+            },
+        ));
+
+        let mut client = TcpStream::connect(address)
+            .await
+            .expect("connect test client");
+        send_packet(&mut client, &hello_packet()).await;
+        assert_eq!(
+            read_message(&mut client).await,
+            ServerMessage::Accepted {
+                protocol_version: PROTOCOL_VERSION,
+            }
+        );
+        send_packet(
+            &mut client,
+            &ClientPacket::Authenticate {
+                credential: "invalid".to_owned(),
+            },
+        )
+        .await;
+
+        assert_eq!(
+            read_message(&mut client).await,
+            ServerMessage::Rejected {
+                reason: "authentication_failed".to_owned(),
+            }
+        );
+        assert_eq!(directory.lock().unwrap().player_count(region_id), Some(0));
+
+        server.abort();
+    }
+}
