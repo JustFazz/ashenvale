@@ -13,7 +13,8 @@ Android client (Macroquad)
 Dedicated server (Tokio)
   ├── authentication/session boundary
   ├── authoritative ash-core simulation
-  ├── region lifecycle (16-player target)
+  ├── region lifecycle (16-player enforced admission)
+  ├── per-region session registry (transport-independent)
   └── persistence boundary
 
 Shared Rust crates

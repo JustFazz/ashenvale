@@ -73,5 +73,6 @@ A gate is complete only when its acceptance criteria are met, tests pass, and do
 - [x] Client embedded region loading and spawn instantiation.
 - [x] Dedicated server file-based region loading and spawn instantiation.
 - [x] Runtime region entity ownership and safe unload/reload generation tracking.
-- [ ] Server player-session admission and 16-player capacity enforcement.
+- [x] Server-side player-session admission and 16-player capacity enforcement (transport-independent).
+- [ ] Wire authenticated network connections into region admission/disconnect lifecycle.
 - [ ] Collision footprints, NPC definitions, item definitions, and progression content.
