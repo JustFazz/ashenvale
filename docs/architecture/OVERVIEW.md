@@ -43,8 +43,10 @@ The client is untrusted. It may predict movement and render immediate feedback, 
 ## Determinism boundary
 The core uses integer milliworld coordinates and explicit fixed ticks. This reduces cross-platform floating-point divergence, but full deterministic replay still requires specified input ordering, RNG, collision ordering, and content versions.
 
-## Networking direction
-G1 defines protocol compatibility and message boundaries only. Transport, encryption, authentication, reconnect behavior, replication, and persistence are not implemented.
+## Networking status
+The server now has a bounded TCP listener with length-prefixed JSON frames, protocol hello validation, an injected credential-verifier boundary, session admission, connection limits, handshake/idle timeouts, and heartbeat ping/pong. Loopback integration tests cover successful handshake, invalid credentials, heartbeat, capacity rejection, and disconnect cleanup.
+
+This is an early G5 transport foundation, not a production-ready public service. Native TLS or a trusted TLS terminator, per-IP handshake rate limiting, a production credential verifier, client-side network integration, replication, reconnect behavior, and persistence remain outstanding. Do not expose the listener directly to untrusted networks until transport encryption and abuse controls are in place.
 
 ## Dependency policy
 Prefer small, maintained dependencies. The current entity store is an in-house generational slot map. Add an ECS dependency only if profiling demonstrates a measurable benefit.
