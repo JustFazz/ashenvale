@@ -48,3 +48,19 @@ unsupported format/version rejection, strict unknown-field rejection, validation
 movement through open tiles, blocked-tile rejection including large displacement, axis-separated
 wall sliding, solid region bounds, preserving the previous grid on invalid replacement, and
 deterministic obstacle-aware pathfinding.
+
+## Runtime region bootstrap
+
+`World::load_region` accepts a validated `RegionAsset`, installs its collision grid, and
+instantiates one runtime entity per spawn marker at the center of its tile. The current bootstrap
+mapping is deliberately minimal: player markers receive 100 health/faction 1, enemy markers
+receive 45 health/faction 2, and NPC markers receive 100 health/faction 0. These are temporary
+runtime defaults, not a persistent combat-balance contract. Returned entity handles preserve the
+source spawn order.
+
+The client embeds the starter JSON at compile time and initializes its player/enemy from authored
+markers. The dedicated server reads the same asset from disk; an optional first command-line
+argument overrides the default path. This verifies that both binaries consume the same format.
+The server remains a bootstrap only: network transport, session lifecycle, and region reload
+semantics are not implemented. Call `load_region` on a fresh World; repeated calls add another
+set of spawn entities by design.
