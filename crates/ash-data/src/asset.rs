@@ -24,6 +24,23 @@ pub enum RegionAssetError {
     InvalidRegion(RegionError),
 }
 
+impl std::fmt::Display for RegionAssetError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Json(message) => write!(formatter, "invalid region JSON: {message}"),
+            Self::UnsupportedFormat(format) => {
+                write!(formatter, "unsupported region asset format: {format}")
+            }
+            Self::UnsupportedVersion(version) => {
+                write!(formatter, "unsupported region asset version: {version}")
+            }
+            Self::InvalidRegion(error) => write!(formatter, "invalid region: {error:?}"),
+        }
+    }
+}
+
+impl std::error::Error for RegionAssetError {}
+
 impl RegionAsset {
     pub fn new(region: RegionDefinition) -> Result<Self, RegionAssetError> {
         region.validate().map_err(RegionAssetError::InvalidRegion)?;

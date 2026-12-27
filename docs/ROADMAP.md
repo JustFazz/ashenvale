@@ -72,5 +72,6 @@ A gate is complete only when its acceptance criteria are met, tests pass, and do
 - [x] Starter region JSON fixture.
 - [x] Client embedded region loading and spawn instantiation.
 - [x] Dedicated server file-based region loading and spawn instantiation.
-- [ ] Server region lifecycle, reload semantics, and session ownership.
+- [x] Runtime region entity ownership and safe unload/reload generation tracking.
+- [ ] Server player-session admission and 16-player capacity enforcement.
 - [ ] Collision footprints, NPC definitions, item definitions, and progression content.

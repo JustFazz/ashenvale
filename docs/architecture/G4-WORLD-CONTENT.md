@@ -39,7 +39,7 @@ ash-core can install a validated RegionDefinition through World::set_region. The
 simulation resolves X and Y movement separately, checks every crossed tile (preventing
 high-velocity tunneling), and treats positions outside region bounds as solid. Collision is
 point-based at the entity origin; entity radius/footprint remains future work. Enemy pursuit uses deterministic four-way breadth-first search around blocked tiles. Equal-length routes use a fixed neighbor order; unreachable targets cause the enemy to stop.
-A failed region validation leaves the currently installed collision grid unchanged.
+A failed region validation leaves the currently installed collision grid unchanged. `World::load_region_instance` returns a `RegionInstance` that owns only the handles created by that load. `World::unload_region` despawns those handles safely; generational handles prevent stale ownership from deleting later entities that reuse slots. The collision grid is cleared only when the unloaded instance is still the active region generation, so unloading an older instance cannot clear a newer region.
 
 ## Tests
 
@@ -61,6 +61,4 @@ source spawn order.
 The client embeds the starter JSON at compile time and initializes its player/enemy from authored
 markers. The dedicated server reads the same asset from disk; an optional first command-line
 argument overrides the default path. This verifies that both binaries consume the same format.
-The server remains a bootstrap only: network transport, session lifecycle, and region reload
-semantics are not implemented. Call `load_region` on a fresh World; repeated calls add another
-set of spawn entities by design.
+The server remains a bootstrap only: network transport and player session admission are not implemented. Runtime owners should use `load_region_instance` and later pass its returned instance to `unload_region`; the older `load_region` helper remains for callers that only need the ordered handles. Region generation tracking prevents an older unload from clearing the collision grid of a newer load.

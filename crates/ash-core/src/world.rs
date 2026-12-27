@@ -166,11 +166,35 @@ impl CollisionGrid {
 }
 
 /// Minimal authoritative simulation world. One call to tick advances exactly one simulation tick.
+/// Owns only the runtime entities instantiated from one region asset load.
+#[derive(Debug)]
+pub struct RegionInstance {
+    generation: u64,
+    entity_ids: Vec<crate::EntityId>,
+}
+
+impl RegionInstance {
+    /// Runtime handles in the same order as the asset's spawn markers.
+    pub fn entity_ids(&self) -> &[crate::EntityId] {
+        &self.entity_ids
+    }
+
+    pub fn len(&self) -> usize {
+        self.entity_ids.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entity_ids.is_empty()
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct World {
     tick: u64,
     entities: EntityStore,
     collision: Option<CollisionGrid>,
+    next_region_generation: u64,
+    active_region_generation: Option<u64>,
 }
 
 impl World {
@@ -178,20 +202,31 @@ impl World {
         Self::default()
     }
 
-    /// Installs a validated region and instantiates its authored spawn markers.
+    /// Loads a region and returns its spawn handles for legacy callers.
     ///
-    /// Call once for a fresh world. Repeated calls intentionally add another set of
-    /// runtime entities; region/session lifecycle owns clearing the previous world.
+    /// Prefer load_region_instance when the caller needs explicit unload ownership.
     pub fn load_region(
         &mut self,
         asset: &RegionAsset,
     ) -> Result<Vec<crate::EntityId>, RegionAssetError> {
+        Ok(self.load_region_instance(asset)?.entity_ids)
+    }
+
+    /// Loads a region while retaining ownership of exactly the entities it created.
+    pub fn load_region_instance(
+        &mut self,
+        asset: &RegionAsset,
+    ) -> Result<RegionInstance, RegionAssetError> {
         asset.validate()?;
         self.set_region(&asset.region)
             .map_err(RegionAssetError::InvalidRegion)?;
 
+        self.next_region_generation = self.next_region_generation.wrapping_add(1);
+        let generation = self.next_region_generation;
+        self.active_region_generation = Some(generation);
+
         let tile_size_milli = i64::from(asset.region.tile_size) * 1_000;
-        let mut spawned = Vec::with_capacity(asset.region.spawns.len());
+        let mut entity_ids = Vec::with_capacity(asset.region.spawns.len());
         for marker in &asset.region.spawns {
             let position = SimVec2::new(
                 (i64::from(marker.x) * tile_size_milli + tile_size_milli / 2) as i32,
@@ -204,15 +239,36 @@ impl World {
             };
             let mut entity = crate::Entity::new(position, SimVec2::ZERO, health);
             entity.faction = faction;
-            spawned.push(self.entities.spawn(entity));
+            entity_ids.push(self.entities.spawn(entity));
         }
-        Ok(spawned)
+        Ok(RegionInstance {
+            generation,
+            entity_ids,
+        })
+    }
+
+    /// Despawns only entities owned by this instance. Stale handles cannot affect
+    /// entities that reused a slot. The active collision grid is cleared only when
+    /// unloading the currently active region generation.
+    pub fn unload_region(&mut self, instance: RegionInstance) -> usize {
+        let mut removed = 0;
+        for entity_id in instance.entity_ids {
+            if self.entities.despawn(entity_id).is_some() {
+                removed += 1;
+            }
+        }
+        if self.active_region_generation == Some(instance.generation) {
+            self.collision = None;
+            self.active_region_generation = None;
+        }
+        removed
     }
 
     /// Installs a validated region's static collision grid.
     pub fn set_region(&mut self, region: &RegionDefinition) -> Result<(), ash_data::RegionError> {
         region.validate()?;
         self.collision = Some(CollisionGrid::from_region(region));
+        self.active_region_generation = None;
         Ok(())
     }
 
@@ -330,6 +386,59 @@ mod tests {
         assert_eq!(world.entities().get(ids[1]).unwrap().faction, 2);
         assert_eq!(world.entities().get(ids[2]).unwrap().faction, 0);
         assert_eq!(world.entities().len(), 3);
+    }
+
+    #[test]
+    fn unloading_region_removes_only_entities_owned_by_that_instance() {
+        let mut region = open_region();
+        region.spawns.push(SpawnDefinition {
+            id: ContentId(20),
+            kind: SpawnKind::Enemy,
+            x: 1,
+            y: 1,
+        });
+        let asset = RegionAsset::new(region).unwrap();
+        let mut world = World::new();
+        let unrelated = world.spawn(SimVec2::new(1_000, 1_000), SimVec2::ZERO, 20);
+        let instance = world.load_region_instance(&asset).unwrap();
+        let owned = instance.entity_ids()[0];
+
+        assert_eq!(world.entities().len(), 2);
+        assert_eq!(world.unload_region(instance), 1);
+        assert!(world.entities().get(owned).is_none());
+        assert!(world.entities().get(unrelated).is_some());
+        assert_eq!(world.entities().len(), 1);
+        // No active region means pursuit uses direct movement again.
+        assert_eq!(
+            world.next_path_waypoint(SimVec2::ZERO, SimVec2::new(500, 500)),
+            Some(SimVec2::new(500, 500))
+        );
+    }
+
+    #[test]
+    fn unloading_older_instance_does_not_clear_newer_region_collision() {
+        let mut region = open_region();
+        region.spawns.push(SpawnDefinition {
+            id: ContentId(21),
+            kind: SpawnKind::Enemy,
+            x: 1,
+            y: 1,
+        });
+        let asset = RegionAsset::new(region).unwrap();
+        let mut world = World::new();
+        let older = world.load_region_instance(&asset).unwrap();
+        let newer = world.load_region_instance(&asset).unwrap();
+
+        world.unload_region(older);
+        assert_eq!(
+            world.next_path_waypoint(SimVec2::new(5_000, 5_000), SimVec2::new(25_000, 25_000)),
+            Some(SimVec2::new(15_000, 5_000))
+        );
+        world.unload_region(newer);
+        assert_eq!(
+            world.next_path_waypoint(SimVec2::ZERO, SimVec2::new(500, 500)),
+            Some(SimVec2::new(500, 500))
+        );
     }
 
     #[test]
