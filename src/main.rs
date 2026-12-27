@@ -320,10 +320,9 @@ fn attack_feedback(result: AttackResult, actor: &str) -> String {
 
 #[macroquad::main(window_conf)]
 async fn main() {
-    let asset = ash_data::RegionAsset::from_json(include_str!(
-        "../assets/regions/starter-field.json"
-    ))
-    .expect("embedded starter region asset is valid");
+    let asset =
+        ash_data::RegionAsset::from_json(include_str!("../assets/regions/starter-field.json"))
+            .expect("embedded starter region asset is valid");
     let mut world = World::new();
     let spawned = world
         .load_region(&asset)
