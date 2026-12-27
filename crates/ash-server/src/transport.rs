@@ -377,6 +377,7 @@ mod tests {
             TcpServerConfig {
                 handshake_timeout: Duration::from_secs(2),
                 idle_timeout: Duration::from_secs(2),
+                max_connections: 1,
             },
         ));
 
