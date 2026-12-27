@@ -1,4 +1,4 @@
-use ash_data::RegionDefinition;
+use ash_data::{RegionAsset, RegionAssetError, RegionDefinition, SpawnKind};
 
 use crate::{Entity, EntityStore, SimVec2};
 
@@ -178,6 +178,37 @@ impl World {
         Self::default()
     }
 
+    /// Installs a validated region and instantiates its authored spawn markers.
+    ///
+    /// Call once for a fresh world. Repeated calls intentionally add another set of
+    /// runtime entities; region/session lifecycle owns clearing the previous world.
+    pub fn load_region(
+        &mut self,
+        asset: &RegionAsset,
+    ) -> Result<Vec<crate::EntityId>, RegionAssetError> {
+        asset.validate()?;
+        self.set_region(&asset.region)
+            .map_err(RegionAssetError::InvalidRegion)?;
+
+        let tile_size_milli = i64::from(asset.region.tile_size) * 1_000;
+        let mut spawned = Vec::with_capacity(asset.region.spawns.len());
+        for marker in &asset.region.spawns {
+            let position = SimVec2::new(
+                (i64::from(marker.x) * tile_size_milli + tile_size_milli / 2) as i32,
+                (i64::from(marker.y) * tile_size_milli + tile_size_milli / 2) as i32,
+            );
+            let (health, faction) = match marker.kind {
+                SpawnKind::Player => (100, 1),
+                SpawnKind::Enemy => (45, 2),
+                SpawnKind::Npc => (100, 0),
+            };
+            let mut entity = crate::Entity::new(position, SimVec2::ZERO, health);
+            entity.faction = faction;
+            spawned.push(self.entities.spawn(entity));
+        }
+        Ok(spawned)
+    }
+
     /// Installs a validated region's static collision grid.
     pub fn set_region(&mut self, region: &RegionDefinition) -> Result<(), ash_data::RegionError> {
         region.validate()?;
@@ -236,7 +267,7 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::{SimVec2, World};
-    use ash_data::{ContentId, RegionDefinition, TileId};
+    use ash_data::{ContentId, RegionAsset, RegionDefinition, SpawnDefinition, SpawnKind, TileId};
 
     fn open_region() -> RegionDefinition {
         RegionDefinition {
@@ -248,6 +279,52 @@ mod tests {
             blocked: vec![false; 12],
             spawns: Vec::new(),
         }
+    }
+
+    #[test]
+    fn loading_region_instantiates_typed_spawns_at_tile_centers() {
+        let region = RegionDefinition {
+            id: ContentId(9),
+            width: 3,
+            height: 2,
+            tile_size: 64,
+            tiles: vec![TileId(0); 6],
+            blocked: vec![false; 6],
+            spawns: vec![
+                SpawnDefinition { id: ContentId(10), kind: SpawnKind::Player, x: 0, y: 1 },
+                SpawnDefinition { id: ContentId(11), kind: SpawnKind::Enemy, x: 2, y: 0 },
+                SpawnDefinition { id: ContentId(12), kind: SpawnKind::Npc, x: 1, y: 1 },
+            ],
+        };
+        let asset = RegionAsset::new(region).unwrap();
+        let mut world = World::new();
+        let ids = world.load_region(&asset).unwrap();
+
+        assert_eq!(ids.len(), 3);
+        assert_eq!(world.entities().get(ids[0]).unwrap().position, SimVec2::new(32_000, 96_000));
+        assert_eq!(world.entities().get(ids[0]).unwrap().health, 100);
+        assert_eq!(world.entities().get(ids[0]).unwrap().faction, 1);
+        assert_eq!(world.entities().get(ids[1]).unwrap().position, SimVec2::new(160_000, 32_000));
+        assert_eq!(world.entities().get(ids[1]).unwrap().health, 45);
+        assert_eq!(world.entities().get(ids[1]).unwrap().faction, 2);
+        assert_eq!(world.entities().get(ids[2]).unwrap().faction, 0);
+        assert_eq!(world.entities().len(), 3);
+    }
+
+    #[test]
+    fn invalid_asset_does_not_spawn_entities() {
+        let mut region = open_region();
+        region.spawns.push(SpawnDefinition {
+            id: ContentId(7),
+            kind: SpawnKind::Player,
+            x: 0,
+            y: 0,
+        });
+        let mut asset = RegionAsset::new(region).unwrap();
+        asset.region.tiles.pop();
+        let mut world = World::new();
+        assert!(world.load_region(&asset).is_err());
+        assert!(world.entities().is_empty());
     }
 
     #[test]
