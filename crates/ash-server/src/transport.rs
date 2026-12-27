@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::Semaphore;
 use tokio::time::timeout;
 
 /// Per-connection time limits for the TCP protocol.
@@ -24,6 +25,8 @@ use tokio::time::timeout;
 pub struct TcpServerConfig {
     pub handshake_timeout: Duration,
     pub idle_timeout: Duration,
+    /// Maximum number of simultaneously active TCP connections.
+    pub max_connections: usize,
 }
 
 impl Default for TcpServerConfig {
@@ -31,6 +34,7 @@ impl Default for TcpServerConfig {
         Self {
             handshake_timeout: Duration::from_secs(10),
             idle_timeout: Duration::from_secs(45),
+            max_connections: 128,
         }
     }
 }
@@ -50,12 +54,19 @@ pub async fn serve_tcp<V>(
 where
     V: CredentialVerifier + Send + Sync + 'static,
 {
+    let connection_slots = Arc::new(Semaphore::new(config.max_connections));
     loop {
         let (stream, _) = listener.accept().await?;
+        let Ok(connection_slot) = Arc::clone(&connection_slots).try_acquire_owned() else {
+            // Do not spawn tasks or retain sockets when the server is at capacity.
+            drop(stream);
+            continue;
+        };
         let verifier = Arc::clone(&verifier);
         let directory = Arc::clone(&directory);
         let ids = Arc::clone(&ids);
         tokio::spawn(async move {
+            let _connection_slot = connection_slot;
             let _ = handle_connection(stream, region_id, verifier, directory, ids, config).await;
         });
     }
@@ -294,6 +305,7 @@ mod tests {
             TcpServerConfig {
                 handshake_timeout: Duration::from_secs(2),
                 idle_timeout: Duration::from_secs(2),
+                max_connections: 1,
             },
         ));
 

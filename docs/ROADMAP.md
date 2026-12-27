@@ -77,7 +77,7 @@ A gate is complete only when its acceptance criteria are met, tests pass, and do
 - [x] Multi-region session directory with global session/character uniqueness and safe region removal.
 - [x] Transport-independent protocol handshake and credential-verifier boundary wired into region admission/disconnect lifecycle.
 - [x] Bounded length-prefixed wire framing with incremental decoding and malformed/oversized frame tests.
-- [x] TCP listener with framed hello/authentication handshake, injected credential verifier, bounded frame reads, and idle timeout/heartbeat handling.
+- [x] TCP listener with framed hello/authentication handshake, injected credential verifier, bounded frame reads, idle timeout/heartbeat handling, and a configurable concurrent-connection cap.
 - [x] Loopback TCP integration tests for successful handshake, ping/pong heartbeat, invalid credentials, and disconnect cleanup.
-- [ ] Add TLS or a trusted TLS terminator, production credential verifier, and client-side network integration.
+- [ ] Add per-IP handshake rate limiting, TLS or a trusted TLS terminator, production credential verifier, and client-side network integration.
 - [ ] Collision footprints, NPC definitions, item definitions, and progression content.
