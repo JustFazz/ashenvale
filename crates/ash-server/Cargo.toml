@@ -9,3 +9,4 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time",
 ash-core = { path = "../ash-core" }
 ash-data = { path = "../ash-data" }
 ash-protocol = { path = "../ash-protocol" }
+serde_json = "1"

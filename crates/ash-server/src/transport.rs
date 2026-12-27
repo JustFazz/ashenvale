@@ -114,34 +114,38 @@ where
         }
     };
 
-    let session_id = {
+    let auth_result = {
         let mut directory = directory
             .lock()
             .map_err(|_| io::Error::other("session directory lock poisoned"))?;
-        match handshake.authenticate(&credential, verifier.as_ref(), &ids, &mut directory) {
-            Ok(session_id) => session_id,
-            Err(error) => {
-                let reason = match error {
-                    HandshakeError::AuthenticationFailed => "authentication_failed",
-                    HandshakeError::Admission(_) => "region_admission_failed",
-                    _ => "handshake_failed",
-                };
-                let _ = write_message(
-                    &mut stream,
-                    &ServerMessage::Rejected {
-                        reason: reason.to_owned(),
-                    },
-                )
-                .await;
-                return Ok(());
-            }
+        handshake.authenticate(&credential, verifier.as_ref(), &ids, &mut directory)
+    };
+    let session_id = match auth_result {
+        Ok(session_id) => session_id,
+        Err(error) => {
+            let reason = match error {
+                HandshakeError::AuthenticationFailed => "authentication_failed",
+                HandshakeError::Admission(_) => "region_admission_failed",
+                _ => "handshake_failed",
+            };
+            let _ = write_message(
+                &mut stream,
+                &ServerMessage::Rejected {
+                    reason: reason.to_owned(),
+                },
+            )
+            .await;
+            return Ok(());
         }
     };
 
-    let _ = session_id;
     let result = loop {
         match read_packet(&mut stream, config.idle_timeout).await {
-            Ok(ClientPacket::Ping) => write_message(&mut stream, &ServerMessage::Pong).await?,
+            Ok(ClientPacket::Ping) => {
+                if let Err(error) = write_message(&mut stream, &ServerMessage::Pong).await {
+                    break Err(error);
+                }
+            }
             Ok(_) => break Ok(()),
             Err(error) if error.kind() == io::ErrorKind::TimedOut => break Ok(()),
             Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => break Ok(()),
