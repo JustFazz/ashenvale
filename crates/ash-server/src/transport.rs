@@ -240,26 +240,28 @@ where
 }
 
 async fn read_packet(stream: &mut TcpStream, limit: Duration) -> io::Result<ClientPacket> {
-    let mut header = [0_u8; 4];
-    timeout(limit, stream.read_exact(&mut header))
-        .await
-        .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "frame header timeout"))??;
+    // Apply one deadline to the complete frame. Resetting the timeout between
+    // header and payload would let slow peers extend the effective read limit.
+    timeout(limit, async {
+        let mut header = [0_u8; 4];
+        stream.read_exact(&mut header).await?;
 
-    let length = u32::from_be_bytes(header) as usize;
-    if length == 0 || length > MAX_FRAME_SIZE {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("invalid frame length: {length}"),
-        ));
-    }
+        let length = u32::from_be_bytes(header) as usize;
+        if length == 0 || length > MAX_FRAME_SIZE {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("invalid frame length: {length}"),
+            ));
+        }
 
-    let mut payload = vec![0_u8; length];
-    timeout(limit, stream.read_exact(&mut payload))
-        .await
-        .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "frame payload timeout"))??;
+        let mut payload = vec![0_u8; length];
+        stream.read_exact(&mut payload).await?;
 
-    serde_json::from_slice(&payload)
-        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+        serde_json::from_slice(&payload)
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+    })
+    .await
+    .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "frame read deadline exceeded"))?
 }
 
 async fn write_message(stream: &mut TcpStream, message: &ServerMessage) -> io::Result<()> {
@@ -525,5 +527,46 @@ mod rate_limit_tests {
 
         assert!(limiter.allow_at(first, now));
         assert!(!limiter.allow_at(second, now));
+    }
+}
+
+
+#[cfg(test)]
+mod frame_timeout_tests {
+    use super::read_packet;
+    use ash_protocol::{encode_frame, ClientPacket};
+    use std::time::Duration;
+    use tokio::io::AsyncWriteExt;
+    use tokio::net::{TcpListener, TcpStream};
+    use tokio::time::sleep;
+
+    #[tokio::test]
+    async fn frame_deadline_covers_header_and_payload_together() {
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind loopback listener");
+        let address = listener.local_addr().expect("listener address");
+        let server = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.expect("accept client");
+            read_packet(&mut stream, Duration::from_millis(120)).await
+        });
+
+        let mut client = TcpStream::connect(address)
+            .await
+            .expect("connect test client");
+        let payload = serde_json::to_vec(&ClientPacket::Ping).expect("serialize ping");
+        let frame = encode_frame(&payload).expect("encode ping frame");
+
+        client.write_all(&frame[..2]).await.expect("write partial header");
+        sleep(Duration::from_millis(70)).await;
+        client.write_all(&frame[2..4]).await.expect("complete header");
+        sleep(Duration::from_millis(70)).await;
+        client.write_all(&frame[4..]).await.expect("write payload");
+
+        let result = server.await.expect("join frame reader");
+        assert_eq!(
+            result.expect_err("whole-frame deadline must expire").kind(),
+            std::io::ErrorKind::TimedOut
+        );
     }
 }
