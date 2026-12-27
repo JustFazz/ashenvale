@@ -4,7 +4,7 @@
 //! `RegionSession::admit` only after authentication and character validation.
 
 use ash_data::{AccountId, CharacterId, ContentId};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// Maximum number of concurrently admitted player sessions in one region.
 pub const MAX_PLAYERS_PER_REGION: usize = 16;
@@ -172,8 +172,6 @@ mod tests {
     }
 }
 
-use std::collections::HashMap;
-
 /// Errors from the multi-region session directory.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DirectoryError {
@@ -258,7 +256,9 @@ impl RegionDirectory {
     }
 
     pub fn player_count(&self, region_id: ContentId) -> Option<usize> {
-        self.regions.get(&region_id).map(RegionSession::player_count)
+        self.regions
+            .get(&region_id)
+            .map(RegionSession::player_count)
     }
 
     pub fn region_count(&self) -> usize {
