@@ -515,8 +515,10 @@ mod rate_limit_tests {
 
     #[test]
     fn refuses_new_ips_when_tracking_capacity_is_full() {
-        let mut limiter = HandshakeRateLimiter::default();
-        limiter.max_tracked_ips = 1;
+        let mut limiter = HandshakeRateLimiter {
+            max_tracked_ips: 1,
+            ..HandshakeRateLimiter::default()
+        };
         let first = IpAddr::V4(Ipv4Addr::LOCALHOST);
         let second = IpAddr::V4(Ipv4Addr::new(192, 0, 2, 1));
         let now = Instant::now();
