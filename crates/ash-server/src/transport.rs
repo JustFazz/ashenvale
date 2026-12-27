@@ -9,7 +9,7 @@ use crate::{
 };
 use ash_data::ContentId;
 use ash_protocol::{
-    encode_frame, ClientPacket, FrameError, FrameDecoder, ServerMessage, MAX_FRAME_SIZE,
+    encode_frame, ClientPacket, FrameDecoder, FrameError, ServerMessage, MAX_FRAME_SIZE,
     PROTOCOL_VERSION,
 };
 use std::io;
