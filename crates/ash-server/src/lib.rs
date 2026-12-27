@@ -4,6 +4,8 @@
 //! `RegionSession::admit` only after authentication and character validation.
 
 use ash_data::{AccountId, CharacterId, ContentId};
+use ash_protocol::{check_compatibility, ClientHello, Compatibility, PROTOCOL_VERSION};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// Maximum number of concurrently admitted player sessions in one region.
@@ -355,5 +357,284 @@ mod directory_tests {
         directory.disconnect(SessionId(1)).unwrap();
         directory.unregister_region(region_id).unwrap();
         assert_eq!(directory.region_count(), 0);
+    }
+}
+
+
+/// Authenticated identity returned by a trusted credential verifier.
+///
+/// Constructing this value asserts that the credential has already been
+/// verified by the server's configured authentication provider. Never build
+/// it directly from client-supplied account or character identifiers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VerifiedIdentity {
+    account_id: AccountId,
+    character_id: CharacterId,
+}
+
+impl VerifiedIdentity {
+    pub fn from_verified_claims(account_id: AccountId, character_id: CharacterId) -> Self {
+        Self {
+            account_id,
+            character_id,
+        }
+    }
+}
+
+/// Adapter boundary for an external account/token authentication provider.
+/// Implementations must validate signature, issuer, audience, expiry, and
+/// account-to-character ownership before returning an identity.
+pub trait CredentialVerifier {
+    type Error;
+
+    fn verify(&self, credential: &str) -> Result<VerifiedIdentity, Self::Error>;
+}
+
+/// Process-local session ID allocator. Session IDs are ephemeral and must not
+/// be persisted or treated as account/character identifiers.
+#[derive(Debug, Default)]
+pub struct SessionIdAllocator {
+    next: AtomicU64,
+}
+
+impl SessionIdAllocator {
+    pub const fn new() -> Self {
+        Self {
+            next: AtomicU64::new(1),
+        }
+    }
+
+    pub fn allocate(&self) -> Option<SessionId> {
+        self.next
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
+                current.checked_add(1)
+            })
+            .ok()
+            .map(|id| SessionId(u128::from(id)))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConnectionPhase {
+    AwaitingHello,
+    AwaitingAuthentication,
+    Admitted(SessionId),
+    Closed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HandshakeError {
+    UnexpectedMessage,
+    IncompatibleProtocol { client: u16, server: u16 },
+    SessionIdExhausted,
+    Admission(DirectoryError),
+}
+
+impl std::fmt::Display for HandshakeError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "connection handshake error: {self:?}")
+    }
+}
+
+impl std::error::Error for HandshakeError {}
+
+/// Transport-independent handshake state for one accepted connection.
+///
+/// The transport adapter owns the credential bytes and should pass them only
+/// to `authenticate`; this object never stores or logs credentials.
+#[derive(Debug)]
+pub struct ConnectionHandshake {
+    region_id: ContentId,
+    phase: ConnectionPhase,
+}
+
+impl ConnectionHandshake {
+    pub const fn new(region_id: ContentId) -> Self {
+        Self {
+            region_id,
+            phase: ConnectionPhase::AwaitingHello,
+        }
+    }
+
+    pub const fn phase(&self) -> ConnectionPhase {
+        self.phase
+    }
+
+    pub fn receive_hello(&mut self, hello: &ClientHello) -> Result<(), HandshakeError> {
+        if self.phase != ConnectionPhase::AwaitingHello {
+            return Err(HandshakeError::UnexpectedMessage);
+        }
+        match check_compatibility(hello.protocol_version, PROTOCOL_VERSION) {
+            Compatibility::Compatible => {
+                self.phase = ConnectionPhase::AwaitingAuthentication;
+                Ok(())
+            }
+            Compatibility::Reject { client, server } => {
+                self.phase = ConnectionPhase::Closed;
+                Err(HandshakeError::IncompatibleProtocol { client, server })
+            }
+        }
+    }
+
+    pub fn authenticate<V: CredentialVerifier>(
+        &mut self,
+        credential: &str,
+        verifier: &V,
+        ids: &SessionIdAllocator,
+        directory: &mut RegionDirectory,
+    ) -> Result<SessionId, HandshakeError> {
+        if self.phase != ConnectionPhase::AwaitingAuthentication {
+            return Err(HandshakeError::UnexpectedMessage);
+        }
+
+        let identity = match verifier.verify(credential) {
+            Ok(identity) => identity,
+            Err(_) => {
+                self.phase = ConnectionPhase::Closed;
+                return Err(HandshakeError::UnexpectedMessage);
+            }
+        };
+        let session_id = match ids.allocate() {
+            Some(id) => id,
+            None => {
+                self.phase = ConnectionPhase::Closed;
+                return Err(HandshakeError::SessionIdExhausted);
+            }
+        };
+        let player = PlayerSession {
+            session_id,
+            account_id: identity.account_id,
+            character_id: identity.character_id,
+        };
+        if let Err(error) = directory.admit(self.region_id, player) {
+            self.phase = ConnectionPhase::Closed;
+            return Err(HandshakeError::Admission(error));
+        }
+
+        self.phase = ConnectionPhase::Admitted(session_id);
+        Ok(session_id)
+    }
+
+    /// Marks the connection closed. The caller must also disconnect the
+    /// returned session from the directory when this handshake was admitted.
+    pub fn close(&mut self, directory: &mut RegionDirectory) -> Option<PlayerSession> {
+        let session_id = match self.phase {
+            ConnectionPhase::Admitted(id) => id,
+            _ => {
+                self.phase = ConnectionPhase::Closed;
+                return None;
+            }
+        };
+        self.phase = ConnectionPhase::Closed;
+        directory.disconnect(session_id).map(|(_, player)| player)
+    }
+}
+
+#[cfg(test)]
+mod handshake_tests {
+    use super::{
+        ConnectionHandshake, ConnectionPhase, CredentialVerifier, HandshakeError,
+        RegionDirectory, SessionIdAllocator, VerifiedIdentity,
+    };
+    use ash_data::{AccountId, CharacterId, ContentId};
+    use ash_protocol::{ClientHello, PROTOCOL_VERSION};
+
+    struct TestVerifier;
+
+    impl CredentialVerifier for TestVerifier {
+        type Error = ();
+
+        fn verify(&self, credential: &str) -> Result<VerifiedIdentity, Self::Error> {
+            if credential != "valid-test-credential" {
+                return Err(());
+            }
+            Ok(VerifiedIdentity::from_verified_claims(
+                AccountId(1),
+                CharacterId(2),
+            ))
+        }
+    }
+
+    fn hello(version: u16) -> ClientHello {
+        ClientHello {
+            protocol_version: version,
+            client_build: "test".to_owned(),
+        }
+    }
+
+    #[test]
+    fn handshake_requires_compatible_hello_before_authentication() {
+        let mut connection = ConnectionHandshake::new(ContentId(9));
+        let mut directory = RegionDirectory::new();
+        directory.register_region(ContentId(9)).unwrap();
+        let ids = SessionIdAllocator::new();
+
+        assert_eq!(
+            connection.authenticate("valid-test-credential", &TestVerifier, &ids, &mut directory),
+            Err(HandshakeError::UnexpectedMessage)
+        );
+        assert_eq!(connection.phase(), ConnectionPhase::AwaitingHello);
+        connection.receive_hello(&hello(PROTOCOL_VERSION)).unwrap();
+        assert_eq!(connection.phase(), ConnectionPhase::AwaitingAuthentication);
+    }
+
+    #[test]
+    fn incompatible_protocol_closes_connection() {
+        let mut connection = ConnectionHandshake::new(ContentId(9));
+        assert_eq!(
+            connection.receive_hello(&hello(PROTOCOL_VERSION + 1)),
+            Err(HandshakeError::IncompatibleProtocol {
+                client: PROTOCOL_VERSION + 1,
+                server: PROTOCOL_VERSION,
+            })
+        );
+        assert_eq!(connection.phase(), ConnectionPhase::Closed);
+    }
+
+    #[test]
+    fn verified_identity_is_admitted_with_server_allocated_session() {
+        let mut connection = ConnectionHandshake::new(ContentId(9));
+        let mut directory = RegionDirectory::new();
+        directory.register_region(ContentId(9)).unwrap();
+        let ids = SessionIdAllocator::new();
+        connection.receive_hello(&hello(PROTOCOL_VERSION)).unwrap();
+
+        let session = connection
+            .authenticate("valid-test-credential", &TestVerifier, &ids, &mut directory)
+            .unwrap();
+        assert_eq!(session.0, 1);
+        assert_eq!(connection.phase(), ConnectionPhase::Admitted(session));
+        assert_eq!(directory.player_count(ContentId(9)), Some(1));
+    }
+
+    #[test]
+    fn failed_authentication_closes_without_admitting_player() {
+        let mut connection = ConnectionHandshake::new(ContentId(9));
+        let mut directory = RegionDirectory::new();
+        directory.register_region(ContentId(9)).unwrap();
+        connection.receive_hello(&hello(PROTOCOL_VERSION)).unwrap();
+
+        assert_eq!(
+            connection.authenticate("invalid", &TestVerifier, &SessionIdAllocator::new(), &mut directory),
+            Err(HandshakeError::UnexpectedMessage)
+        );
+        assert_eq!(connection.phase(), ConnectionPhase::Closed);
+        assert_eq!(directory.player_count(ContentId(9)), Some(0));
+    }
+
+    #[test]
+    fn closing_admitted_connection_releases_directory_slot() {
+        let mut connection = ConnectionHandshake::new(ContentId(9));
+        let mut directory = RegionDirectory::new();
+        directory.register_region(ContentId(9)).unwrap();
+        connection.receive_hello(&hello(PROTOCOL_VERSION)).unwrap();
+        let session = connection
+            .authenticate("valid-test-credential", &TestVerifier, &SessionIdAllocator::new(), &mut directory)
+            .unwrap();
+
+        assert!(connection.close(&mut directory).is_some());
+        assert_eq!(connection.phase(), ConnectionPhase::Closed);
+        assert_eq!(directory.player_count(ContentId(9)), Some(0));
+        assert!(directory.disconnect(session).is_none());
     }
 }
