@@ -1,4 +1,4 @@
-//! Versioned client/server protocol primitives. Transport is not implemented in G1.
+//! Versioned client/server wire types and bounded length-prefixed framing primitives.
 
 use serde::{Deserialize, Serialize};
 
