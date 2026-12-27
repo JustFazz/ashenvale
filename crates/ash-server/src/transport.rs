@@ -547,7 +547,7 @@ mod frame_timeout_tests {
         let address = listener.local_addr().expect("listener address");
         let server = tokio::spawn(async move {
             let (mut stream, _) = listener.accept().await.expect("accept client");
-            read_packet(&mut stream, Duration::from_millis(120)).await
+            read_packet(&mut stream, Duration::from_millis(350)).await
         });
 
         let mut client = TcpStream::connect(address)
@@ -560,7 +560,7 @@ mod frame_timeout_tests {
             .write_all(&frame[..2])
             .await
             .expect("write partial header");
-        sleep(Duration::from_millis(70)).await;
+        sleep(Duration::from_millis(200)).await;
         client
             .write_all(&frame[2..4])
             .await
