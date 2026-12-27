@@ -2,6 +2,7 @@
 
 use crate::{RegionDefinition, RegionError};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 /// Stable format discriminator used to reject unrelated JSON documents.
 pub const REGION_ASSET_FORMAT: &str = "ashenvale.region";
@@ -41,6 +42,14 @@ impl std::fmt::Display for RegionAssetError {
 
 impl std::error::Error for RegionAssetError {}
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RegionAssetEnvelope {
+    format: String,
+    version: u32,
+    region: Value,
+}
+
 impl RegionAsset {
     pub fn new(region: RegionDefinition) -> Result<Self, RegionAssetError> {
         region.validate().map_err(RegionAssetError::InvalidRegion)?;
@@ -53,8 +62,24 @@ impl RegionAsset {
 
     /// Decode and validate an asset before exposing its region definition.
     pub fn from_json(source: &str) -> Result<Self, RegionAssetError> {
-        let asset: Self = serde_json::from_str(source)
+        // Validate the envelope before decoding the version-specific payload.
+        // This lets newer schema versions fail with UnsupportedVersion even
+        // when their region fields are not understood by this binary.
+        let envelope: RegionAssetEnvelope = serde_json::from_str(source)
             .map_err(|error| RegionAssetError::Json(error.to_string()))?;
+        if envelope.format != REGION_ASSET_FORMAT {
+            return Err(RegionAssetError::UnsupportedFormat(envelope.format));
+        }
+        if envelope.version != REGION_ASSET_VERSION {
+            return Err(RegionAssetError::UnsupportedVersion(envelope.version));
+        }
+        let region: RegionDefinition = serde_json::from_value(envelope.region)
+            .map_err(|error| RegionAssetError::Json(error.to_string()))?;
+        let asset = Self {
+            format: envelope.format,
+            version: envelope.version,
+            region,
+        };
         asset.validate()?;
         Ok(asset)
     }
