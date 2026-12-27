@@ -30,6 +30,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         regions.player_count(asset.region.id).unwrap_or(0),
         regions.region_capacity(asset.region.id).unwrap_or(0)
     );
-    println!("Network transport and authentication are not enabled yet.");
+    println!("TCP transport module: implemented (listener not enabled by this bootstrap).");
+    println!("Production networking remains disabled until TLS and a production credential verifier are configured.");
     Ok(())
 }
