@@ -47,7 +47,7 @@ Automated tests cover row-major tile and collision lookup, structural validation
 unsupported format/version rejection, strict unknown-field rejection, validation after decoding,
 movement through open tiles, blocked-tile rejection including large displacement, axis-separated
 wall sliding, solid region bounds, preserving the previous grid on invalid replacement, and
-deterministic obstacle-aware pathfinding.
+deterministic obstacle-aware pathfinding, and bounded per-IP handshake rate limiting.
 
 ## Runtime region bootstrap
 
