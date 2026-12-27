@@ -1,7 +1,8 @@
-//! Server-side region session admission primitives.
+//! Server-side region session admission and TCP transport primitives.
 //!
-//! This module is transport-agnostic: a future network handler should call
-//! `RegionSession::admit` only after authentication and character validation.
+//! The TCP adapter is implemented in `transport`; it uses an injected credential
+//! verifier and calls session admission only after identity verification. Production
+//! listener startup still requires TLS and a production authentication provider.
 
 use ash_data::{AccountId, CharacterId, ContentId};
 use ash_protocol::{check_compatibility, ClientHello, Compatibility, PROTOCOL_VERSION};
