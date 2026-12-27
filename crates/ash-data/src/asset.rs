@@ -101,7 +101,9 @@ mod tests {
         );
         assert_eq!(
             RegionAsset::from_json(&json),
-            Err(RegionAssetError::UnsupportedVersion(REGION_ASSET_VERSION + 1))
+            Err(RegionAssetError::UnsupportedVersion(
+                REGION_ASSET_VERSION + 1
+            ))
         );
     }
 
