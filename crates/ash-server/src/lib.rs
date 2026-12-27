@@ -183,6 +183,14 @@ pub enum DirectoryError {
     Admission(AdmissionError),
 }
 
+impl std::fmt::Display for DirectoryError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "region directory error: {self:?}")
+    }
+}
+
+impl std::error::Error for DirectoryError {}
+
 /// Owns region admission registries and enforces identity uniqueness across regions.
 ///
 /// Authentication remains the responsibility of the caller. Register a region
@@ -260,6 +268,10 @@ impl RegionDirectory {
         self.regions
             .get(&region_id)
             .map(RegionSession::player_count)
+    }
+
+    pub fn region_capacity(&self, region_id: ContentId) -> Option<usize> {
+        self.regions.get(&region_id).map(RegionSession::capacity)
     }
 
     pub fn region_count(&self) -> usize {

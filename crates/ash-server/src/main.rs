@@ -2,7 +2,7 @@
 
 use ash_core::World;
 use ash_data::RegionAsset;
-use ash_server::RegionSession;
+use ash_server::RegionDirectory;
 use std::{env, error::Error, fs};
 
 #[tokio::main]
@@ -14,7 +14,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let asset = RegionAsset::from_json(&source)?;
     let mut world = World::new();
     let spawned = world.load_region(&asset)?;
-    let sessions = RegionSession::new(asset.region.id);
+    let mut regions = RegionDirectory::new();
+    regions.register_region(asset.region.id)?;
 
     println!("Ashenvale dedicated server bootstrap");
     println!("Region: {}", asset.region.id.0);
@@ -26,8 +27,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
     println!("Region collision grid installed.");
     println!(
         "Player capacity: {}/{}",
-        sessions.player_count(),
-        sessions.capacity()
+        regions.player_count(asset.region.id).unwrap_or(0),
+        regions.region_capacity(asset.region.id).unwrap_or(0)
     );
     println!("Network transport and authentication are not enabled yet.");
     Ok(())
