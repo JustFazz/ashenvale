@@ -7,4 +7,5 @@ publish = false
 [dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time", "sync"] }
 ash-core = { path = "../ash-core" }
+ash-data = { path = "../ash-data" }
 ash-protocol = { path = "../ash-protocol" }
