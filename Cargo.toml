@@ -10,6 +10,7 @@ publish = false
 
 [dependencies]
 macroquad = "=0.4.16"
+ash-data = { path = "crates/ash-data" }
 ash-core = { path = "crates/ash-core" }
 
 [package.metadata.android]
