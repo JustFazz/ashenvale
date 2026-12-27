@@ -561,7 +561,8 @@ mod frame_timeout_tests {
         sleep(Duration::from_millis(70)).await;
         client.write_all(&frame[2..4]).await.expect("complete header");
         sleep(Duration::from_millis(70)).await;
-        client.write_all(&frame[4..]).await.expect("write payload");
+        // The server may already have closed the timed-out connection.
+        let _ = client.write_all(&frame[4..]).await;
 
         let result = server.await.expect("join frame reader");
         assert_eq!(
