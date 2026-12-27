@@ -312,6 +312,16 @@ mod tests {
         let mut client = TcpStream::connect(address)
             .await
             .expect("connect test client");
+        // Keep the first connection in its handshake phase so it occupies the only slot.
+        let mut excess_client = TcpStream::connect(address)
+            .await
+            .expect("connect excess test client");
+        let mut excess_byte = [0_u8; 1];
+        let excess_read = timeout(Duration::from_secs(1), excess_client.read(&mut excess_byte))
+            .await
+            .expect("over-capacity connection is closed promptly")
+            .expect("read excess connection");
+        assert_eq!(excess_read, 0, "over-capacity socket must be dropped");
         send_packet(&mut client, &hello_packet()).await;
         assert_eq!(
             read_message(&mut client).await,
