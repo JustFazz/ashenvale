@@ -80,5 +80,6 @@ A gate is complete only when its acceptance criteria are met, tests pass, and do
 - [x] TCP listener with framed hello/authentication handshake, injected credential verifier, bounded frame reads, idle timeout/heartbeat handling, and a configurable concurrent-connection cap.
 - [x] Loopback TCP integration tests for successful handshake, ping/pong heartbeat, invalid credentials, and disconnect cleanup.
 - [x] Per-IP handshake rate limiting with bounded tracked-address state and sliding-window expiry.
-- [ ] TLS or a trusted TLS terminator, production credential verifier, and client-side network integration.
+- [x] Native TLS listener with PEM certificate/private-key loading and bounded TLS handshake timeout.
+- [ ] Production credential verifier, deployment certificate provisioning/rotation, and client-side network integration.
 - [ ] Collision footprints, NPC definitions, item definitions, and progression content.
