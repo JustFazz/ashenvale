@@ -30,7 +30,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         regions.player_count(asset.region.id).unwrap_or(0),
         regions.region_capacity(asset.region.id).unwrap_or(0)
     );
-    println!("TCP transport module: implemented (listener not enabled by this bootstrap).");
-    println!("Production networking remains disabled until TLS and a production credential verifier are configured.");
+    println!("TCP and native TLS transport modules: implemented (listeners not enabled by this bootstrap).");
+    println!("Production networking remains disabled until a production credential verifier and deployment TLS configuration are provisioned.");
     Ok(())
 }
