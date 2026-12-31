@@ -1,7 +1,7 @@
 //! Bounded TCP transport for the dedicated server.
 //!
-//! The listener is dependency-injected with a credential verifier. It does not
-//! provide TLS; deploy behind a TLS terminator or add native TLS before public use.
+//! TCP and native-TLS transports for the dedicated server. Both listeners use
+//! the same framed protocol and injected credential-verifier boundary.
 
 use crate::{
     ConnectionHandshake, ConnectionPhase, CredentialVerifier, HandshakeError, RegionDirectory,
@@ -13,7 +13,9 @@ use ash_protocol::{
     PROTOCOL_VERSION,
 };
 use std::collections::{HashMap, VecDeque};
-use std::io;
+use std::fs::File;
+use std::io::{self, BufReader};
+use std::path::Path;
 use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -21,6 +23,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Semaphore;
 use tokio::time::timeout;
+use tokio_rustls::TlsAcceptor;
 
 /// Per-connection time limits for the TCP protocol.
 #[derive(Debug, Clone, Copy)]
@@ -130,8 +133,74 @@ where
     }
 }
 
-async fn handle_connection<V>(
-    mut stream: TcpStream,
+/// Loads a native TLS acceptor from a PEM certificate chain and private key.
+/// Keep the private key outside the repository and restrict its filesystem permissions.
+pub fn load_tls_acceptor(
+    certificate_chain_path: impl AsRef<Path>,
+    private_key_path: impl AsRef<Path>,
+) -> io::Result<TlsAcceptor> {
+    let mut certificate_reader = BufReader::new(File::open(certificate_chain_path)?);
+    let certificates = rustls_pemfile::certs(&mut certificate_reader)
+        .collect::<Result<Vec<_>, _>>()?;
+    if certificates.is_empty() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "TLS certificate chain contains no certificates",
+        ));
+    }
+
+    let mut key_reader = BufReader::new(File::open(private_key_path)?);
+    let private_key = rustls_pemfile::private_key(&mut key_reader)?
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "TLS private key not found"))?;
+    let server_config = rustls::ServerConfig::builder()
+        .with_no_client_auth()
+        .with_single_cert(certificates, private_key)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
+    Ok(TlsAcceptor::from(Arc::new(server_config)))
+}
+
+/// Accepts TLS connections using a caller-supplied TLS configuration.
+/// Certificate provisioning and rotation remain deployment responsibilities.
+pub async fn serve_tls<V>(
+    listener: TcpListener,
+    tls_acceptor: TlsAcceptor,
+    region_id: ContentId,
+    verifier: Arc<V>,
+    directory: Arc<Mutex<RegionDirectory>>,
+    ids: Arc<SessionIdAllocator>,
+    config: TcpServerConfig,
+) -> io::Result<()>
+where
+    V: CredentialVerifier + Send + Sync + 'static,
+{
+    let connection_slots = Arc::new(Semaphore::new(config.max_connections));
+    let mut rate_limiter = HandshakeRateLimiter::default();
+    loop {
+        let (stream, peer_addr) = listener.accept().await?;
+        if !rate_limiter.allow(peer_addr.ip()) {
+            drop(stream);
+            continue;
+        }
+        let Ok(connection_slot) = Arc::clone(&connection_slots).try_acquire_owned() else {
+            drop(stream);
+            continue;
+        };
+        let tls_acceptor = tls_acceptor.clone();
+        let verifier = Arc::clone(&verifier);
+        let directory = Arc::clone(&directory);
+        let ids = Arc::clone(&ids);
+        tokio::spawn(async move {
+            let _connection_slot = connection_slot;
+            let Ok(Ok(stream)) = timeout(config.handshake_timeout, tls_acceptor.accept(stream)).await else {
+                return;
+            };
+            let _ = handle_connection(stream, region_id, verifier, directory, ids, config).await;
+        });
+    }
+}
+
+async fn handle_connection<V, S>(
+    mut stream: S,
     region_id: ContentId,
     verifier: Arc<V>,
     directory: Arc<Mutex<RegionDirectory>>,
@@ -140,6 +209,7 @@ async fn handle_connection<V>(
 ) -> io::Result<()>
 where
     V: CredentialVerifier,
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
 {
     let mut handshake = ConnectionHandshake::new(region_id);
     let hello = read_packet(&mut stream, config.handshake_timeout).await?;
@@ -239,7 +309,10 @@ where
     result
 }
 
-async fn read_packet(stream: &mut TcpStream, limit: Duration) -> io::Result<ClientPacket> {
+async fn read_packet<S>(stream: &mut S, limit: Duration) -> io::Result<ClientPacket>
+where
+    S: tokio::io::AsyncRead + Unpin,
+{
     // Apply one deadline to the complete frame. Resetting the timeout between
     // header and payload would let slow peers extend the effective read limit.
     timeout(limit, async {
@@ -264,7 +337,10 @@ async fn read_packet(stream: &mut TcpStream, limit: Duration) -> io::Result<Clie
     .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "frame read deadline exceeded"))?
 }
 
-async fn write_message(stream: &mut TcpStream, message: &ServerMessage) -> io::Result<()> {
+async fn write_message<S>(stream: &mut S, message: &ServerMessage) -> io::Result<()>
+where
+    S: tokio::io::AsyncWrite + Unpin,
+{
     let payload = serde_json::to_vec(message)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
     let frame = encode_frame(&payload).map_err(frame_error_to_io)?;
