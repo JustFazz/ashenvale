@@ -20,7 +20,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::TcpListener;
 use tokio::sync::Semaphore;
 use tokio::time::timeout;
 use tokio_rustls::TlsAcceptor;
@@ -152,7 +152,10 @@ pub fn load_tls_acceptor(
     let mut key_reader = BufReader::new(File::open(private_key_path)?);
     let private_key = rustls_pemfile::private_key(&mut key_reader)?
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "TLS private key not found"))?;
-    let server_config = rustls::ServerConfig::builder()
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let server_config = rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?
         .with_no_client_auth()
         .with_single_cert(certificates, private_key)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
