@@ -1,6 +1,6 @@
-//! Bounded TCP transport for the dedicated server.
+//! Bounded TCP and native-TLS transports for the dedicated server.
 //!
-//! TCP and native-TLS transports for the dedicated server. Both listeners use
+//! Both listeners use
 //! the same framed protocol and injected credential-verifier boundary.
 
 use crate::{
@@ -378,6 +378,20 @@ mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::{TcpListener, TcpStream};
     use tokio::time::{sleep, timeout};
+
+    #[test]
+    fn tls_loader_rejects_an_empty_certificate_chain() {
+        let certificate_path = std::env::temp_dir().join(format!(
+            "ashenvale-empty-certificate-{}.pem",
+            std::process::id()
+        ));
+        std::fs::write(&certificate_path, b"\n").expect("write empty certificate fixture");
+
+        let error = super::load_tls_acceptor(&certificate_path, "unused-private-key.pem")
+            .expect_err("empty certificate chain must be rejected");
+        let _ = std::fs::remove_file(&certificate_path);
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+    }
 
     struct TestVerifier;
 
