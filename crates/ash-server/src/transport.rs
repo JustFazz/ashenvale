@@ -565,7 +565,7 @@ mod frame_timeout_tests {
             .write_all(&frame[2..4])
             .await
             .expect("complete header");
-        sleep(Duration::from_millis(70)).await;
+        sleep(Duration::from_millis(200)).await;
         // The server may already have closed the timed-out connection.
         let _ = client.write_all(&frame[4..]).await;
 
