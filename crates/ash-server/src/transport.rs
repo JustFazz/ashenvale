@@ -15,8 +15,8 @@ use ash_protocol::{
 use std::collections::{HashMap, VecDeque};
 use std::fs::File;
 use std::io::{self, BufReader};
-use std::path::Path;
 use std::net::IpAddr;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -140,8 +140,8 @@ pub fn load_tls_acceptor(
     private_key_path: impl AsRef<Path>,
 ) -> io::Result<TlsAcceptor> {
     let mut certificate_reader = BufReader::new(File::open(certificate_chain_path)?);
-    let certificates = rustls_pemfile::certs(&mut certificate_reader)
-        .collect::<Result<Vec<_>, _>>()?;
+    let certificates =
+        rustls_pemfile::certs(&mut certificate_reader).collect::<Result<Vec<_>, _>>()?;
     if certificates.is_empty() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -191,7 +191,9 @@ where
         let ids = Arc::clone(&ids);
         tokio::spawn(async move {
             let _connection_slot = connection_slot;
-            let Ok(Ok(stream)) = timeout(config.handshake_timeout, tls_acceptor.accept(stream)).await else {
+            let Ok(Ok(stream)) =
+                timeout(config.handshake_timeout, tls_acceptor.accept(stream)).await
+            else {
                 return;
             };
             let _ = handle_connection(stream, region_id, verifier, directory, ids, config).await;
