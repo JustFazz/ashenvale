@@ -602,6 +602,58 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn tcp_transport_times_out_when_authentication_packet_is_incomplete() {
+        let region_id = ContentId(80);
+        let mut initial_directory = RegionDirectory::new();
+        initial_directory
+            .register_region(region_id)
+            .expect("register test region");
+        let directory = Arc::new(Mutex::new(initial_directory));
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind loopback listener");
+        let address = listener.local_addr().expect("listener address");
+        let server = tokio::spawn(serve_tcp(
+            listener,
+            region_id,
+            Arc::new(TestVerifier),
+            Arc::clone(&directory),
+            Arc::new(SessionIdAllocator::new()),
+            TcpServerConfig {
+                handshake_timeout: Duration::from_millis(150),
+                idle_timeout: Duration::from_secs(2),
+                max_connections: 1,
+            },
+        ));
+
+        let mut client = TcpStream::connect(address)
+            .await
+            .expect("connect test client");
+        send_packet(&mut client, &hello_packet()).await;
+        assert_eq!(
+            read_message(&mut client).await,
+            ServerMessage::Accepted {
+                protocol_version: PROTOCOL_VERSION,
+            }
+        );
+
+        // Announce a frame but never send its complete payload.
+        client
+            .write_all(&[0, 0, 0, 64, b'{', b'}'])
+            .await
+            .expect("write incomplete authentication frame");
+        let mut byte = [0_u8; 1];
+        let read = timeout(Duration::from_secs(1), client.read(&mut byte))
+            .await
+            .expect("server closes stalled authentication promptly")
+            .expect("read closed connection");
+        assert_eq!(read, 0);
+        assert_eq!(directory.lock().unwrap().player_count(region_id), Some(0));
+
+        server.abort();
+    }
+
+    #[tokio::test]
     async fn tcp_transport_rejects_invalid_credentials_without_admission() {
         let region_id = ContentId(78);
         let mut initial_directory = RegionDirectory::new();
