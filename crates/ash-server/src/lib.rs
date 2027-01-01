@@ -4,6 +4,9 @@
 //! verifier and calls session admission only after identity verification. Production
 //! listener startup still requires TLS and a production authentication provider.
 
+mod identity;
+pub use identity::{resolve_firebase_identity, AccountCharacterResolver, IdentityResolutionError};
+
 use ash_data::{AccountId, CharacterId, ContentId};
 use ash_protocol::{check_compatibility, ClientHello, Compatibility, PROTOCOL_VERSION};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
