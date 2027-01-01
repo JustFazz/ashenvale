@@ -67,9 +67,10 @@ pub fn resolve_firebase_identity<R: AccountCharacterResolver>(
         OwnershipLookup::CharacterNotOwned { .. } => {
             Err(IdentityResolutionError::CharacterNotOwned)
         }
-        OwnershipLookup::Owned { account_id } => {
-            Ok(VerifiedIdentity::from_verified_claims(account_id, character_id))
-        }
+        OwnershipLookup::Owned { account_id } => Ok(VerifiedIdentity::from_verified_claims(
+            account_id,
+            character_id,
+        )),
     }
 }
 
@@ -161,11 +162,7 @@ mod tests {
         struct FailedStore;
         impl AccountCharacterResolver for FailedStore {
             type Error = &'static str;
-            fn resolve(
-                &self,
-                _: &str,
-                _: CharacterId,
-            ) -> Result<OwnershipLookup, Self::Error> {
+            fn resolve(&self, _: &str, _: CharacterId) -> Result<OwnershipLookup, Self::Error> {
                 Err("database unavailable")
             }
         }
