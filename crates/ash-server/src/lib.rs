@@ -663,6 +663,48 @@ mod handshake_tests {
     }
 
     #[test]
+    fn split_verification_and_admission_preserve_handshake_state() {
+        let mut connection = ConnectionHandshake::new(ContentId(9));
+        let mut directory = RegionDirectory::new();
+        directory.register_region(ContentId(9)).unwrap();
+        let ids = SessionIdAllocator::new();
+        connection.receive_hello(&hello(PROTOCOL_VERSION)).unwrap();
+
+        let identity = connection
+            .verify_credential("valid-test-credential", &TestVerifier)
+            .unwrap();
+        assert_eq!(connection.phase(), ConnectionPhase::AwaitingAuthentication);
+        assert_eq!(directory.player_count(ContentId(9)), Some(0));
+
+        let session = connection
+            .admit_verified(identity, &ids, &mut directory)
+            .unwrap();
+        assert_eq!(session.0, 1);
+        assert_eq!(connection.phase(), ConnectionPhase::Admitted(session));
+        assert_eq!(directory.player_count(ContentId(9)), Some(1));
+    }
+
+    #[test]
+    fn failed_admission_after_verification_closes_connection() {
+        let mut connection = ConnectionHandshake::new(ContentId(404));
+        let mut directory = RegionDirectory::new();
+        let ids = SessionIdAllocator::new();
+        connection.receive_hello(&hello(PROTOCOL_VERSION)).unwrap();
+
+        let identity = connection
+            .verify_credential("valid-test-credential", &TestVerifier)
+            .unwrap();
+        assert_eq!(
+            connection.admit_verified(identity, &ids, &mut directory),
+            Err(HandshakeError::Admission(
+                super::DirectoryError::UnknownRegion(ContentId(404))
+            ))
+        );
+        assert_eq!(connection.phase(), ConnectionPhase::Closed);
+        assert_eq!(directory.region_count(), 0);
+    }
+
+    #[test]
     fn closing_admitted_connection_releases_directory_slot() {
         let mut connection = ConnectionHandshake::new(ContentId(9));
         let mut directory = RegionDirectory::new();
