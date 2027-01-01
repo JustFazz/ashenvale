@@ -388,7 +388,8 @@ mod tests {
         std::fs::write(&certificate_path, b"\n").expect("write empty certificate fixture");
 
         let error = super::load_tls_acceptor(&certificate_path, "unused-private-key.pem")
-            .expect_err("empty certificate chain must be rejected");
+            .err()
+            .expect("empty certificate chain must be rejected");
         let _ = std::fs::remove_file(&certificate_path);
         assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
     }
