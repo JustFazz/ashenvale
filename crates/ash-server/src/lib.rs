@@ -470,7 +470,10 @@ impl ConnectionHandshake {
         // outer frame limit is much larger and must not be the semantic limit.
         if hello.client_build.is_empty()
             || hello.client_build.len() > 64
-            || !hello.client_build.bytes().all(|byte| byte.is_ascii_graphic())
+            || !hello
+                .client_build
+                .bytes()
+                .all(|byte| byte.is_ascii_graphic())
         {
             self.phase = ConnectionPhase::Closed;
             return Err(HandshakeError::InvalidClientBuild);
