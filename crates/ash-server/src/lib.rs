@@ -425,6 +425,7 @@ pub enum ConnectionPhase {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HandshakeError {
     UnexpectedMessage,
+    InvalidClientBuild,
     IncompatibleProtocol { client: u16, server: u16 },
     SessionIdExhausted,
     AuthenticationFailed,
@@ -464,6 +465,15 @@ impl ConnectionHandshake {
     pub fn receive_hello(&mut self, hello: &ClientHello) -> Result<(), HandshakeError> {
         if self.phase != ConnectionPhase::AwaitingHello {
             return Err(HandshakeError::UnexpectedMessage);
+        }
+        // Keep build metadata bounded and suitable for logs/diagnostics. The
+        // outer frame limit is much larger and must not be the semantic limit.
+        if hello.client_build.is_empty()
+            || hello.client_build.len() > 64
+            || !hello.client_build.bytes().all(|byte| byte.is_ascii_graphic())
+        {
+            self.phase = ConnectionPhase::Closed;
+            return Err(HandshakeError::InvalidClientBuild);
         }
         match check_compatibility(hello.protocol_version, PROTOCOL_VERSION) {
             Compatibility::Compatible => {
@@ -611,6 +621,22 @@ mod handshake_tests {
         assert_eq!(connection.phase(), ConnectionPhase::AwaitingHello);
         connection.receive_hello(&hello(PROTOCOL_VERSION)).unwrap();
         assert_eq!(connection.phase(), ConnectionPhase::AwaitingAuthentication);
+    }
+
+    #[test]
+    fn invalid_client_build_closes_connection() {
+        for client_build in ["", "build with spaces", &"x".repeat(65)] {
+            let mut connection = ConnectionHandshake::new(ContentId(9));
+            let hello = ClientHello {
+                protocol_version: PROTOCOL_VERSION,
+                client_build: client_build.to_owned(),
+            };
+            assert_eq!(
+                connection.receive_hello(&hello),
+                Err(HandshakeError::InvalidClientBuild)
+            );
+            assert_eq!(connection.phase(), ConnectionPhase::Closed);
+        }
     }
 
     #[test]
