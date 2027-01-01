@@ -267,11 +267,31 @@ where
         }
     };
 
+    // Credential verification can be comparatively expensive. Keep it outside
+    // the shared directory lock so one login cannot stall every admission or
+    // disconnect operation in the process.
+    let identity = match handshake.verify_credential(&credential, verifier.as_ref()) {
+        Ok(identity) => identity,
+        Err(error) => {
+            let reason = match error {
+                HandshakeError::AuthenticationFailed => "authentication_failed",
+                _ => "handshake_failed",
+            };
+            let _ = write_message(
+                &mut stream,
+                &ServerMessage::Rejected {
+                    reason: reason.to_owned(),
+                },
+            )
+            .await;
+            return Ok(());
+        }
+    };
     let auth_result = {
         let mut directory = directory
             .lock()
             .map_err(|_| io::Error::other("session directory lock poisoned"))?;
-        handshake.authenticate(&credential, verifier.as_ref(), &ids, &mut directory)
+        handshake.admit_verified(identity, &ids, &mut directory)
     };
     let session_id = match auth_result {
         Ok(session_id) => session_id,

@@ -477,10 +477,37 @@ impl ConnectionHandshake {
         }
     }
 
-    pub fn authenticate<V: CredentialVerifier>(
+    /// Verifies a credential without acquiring the shared session-directory lock.
+    ///
+    /// The returned identity may be passed to `admit_verified` once verification
+    /// succeeds. Implementations of `CredentialVerifier` should perform bounded,
+    /// local verification; remote identity-provider I/O belongs outside this
+    /// synchronous interface.
+    pub fn verify_credential<V: CredentialVerifier>(
         &mut self,
         credential: &str,
         verifier: &V,
+    ) -> Result<VerifiedIdentity, HandshakeError> {
+        if self.phase != ConnectionPhase::AwaitingAuthentication {
+            return Err(HandshakeError::UnexpectedMessage);
+        }
+
+        match verifier.verify(credential) {
+            Ok(identity) => Ok(identity),
+            Err(_) => {
+                self.phase = ConnectionPhase::Closed;
+                Err(HandshakeError::AuthenticationFailed)
+            }
+        }
+    }
+
+    /// Admits an identity that has already passed credential verification.
+    ///
+    /// Callers should keep the directory lock limited to this admission step,
+    /// rather than holding it while executing credential verification.
+    pub fn admit_verified(
+        &mut self,
+        identity: VerifiedIdentity,
         ids: &SessionIdAllocator,
         directory: &mut RegionDirectory,
     ) -> Result<SessionId, HandshakeError> {
@@ -488,13 +515,6 @@ impl ConnectionHandshake {
             return Err(HandshakeError::UnexpectedMessage);
         }
 
-        let identity = match verifier.verify(credential) {
-            Ok(identity) => identity,
-            Err(_) => {
-                self.phase = ConnectionPhase::Closed;
-                return Err(HandshakeError::AuthenticationFailed);
-            }
-        };
         let session_id = match ids.allocate() {
             Some(id) => id,
             None => {
@@ -514,6 +534,20 @@ impl ConnectionHandshake {
 
         self.phase = ConnectionPhase::Admitted(session_id);
         Ok(session_id)
+    }
+
+    /// Convenience method for callers that already own the directory exclusively.
+    /// Network transports should call `verify_credential` before locking the
+    /// directory, then call `admit_verified` while holding the lock.
+    pub fn authenticate<V: CredentialVerifier>(
+        &mut self,
+        credential: &str,
+        verifier: &V,
+        ids: &SessionIdAllocator,
+        directory: &mut RegionDirectory,
+    ) -> Result<SessionId, HandshakeError> {
+        let identity = self.verify_credential(credential, verifier)?;
+        self.admit_verified(identity, ids, directory)
     }
 
     /// Marks the connection closed. The caller must also disconnect the
